@@ -4,7 +4,10 @@
 [ext_resource type="Shader" uid="uid://cv410vxqe0p5q" path="res://shaders/agua.gdshader" id="2_0vka0"]
 [ext_resource type="Script" uid="uid://b3qarlsft2pvk" path="res://scripts/IslaPaisaje.cs" id="3_paisa"]
 [ext_resource type="Script" uid="uid://dhda4xyml1t1f" path="res://scripts/CamaraIso.cs" id="4_camar"]
-[ext_resource type="Script" uid="uid://ccmgl0av3ti7x" path="res://scripts/JugadorPrueba.cs" id="5_jugad"]
+[ext_resource type="Script" uid="uid://bn8kkj7x46fg6" path="res://scripts/Jugador.cs" id="5_jugad"]
+[ext_resource type="PackedScene" uid="uid://b6a27p83bapst" path="res://assets/models/soldado.glb" id="6_solda"]
+[ext_resource type="PackedScene" uid="uid://bfpfpd8yxg852" path="res://assets/models/escopeta.glb" id="7_escop"]
+[ext_resource type="Script" uid="uid://bdapuxu35wc1x" path="res://scripts/BarraVida.cs" id="8_barra"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -30,16 +33,6 @@ ambient_light_energy = 0.55
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_jugad"]
 radius = 0.35
 height = 1.8
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jugad"]
-albedo_color = Color(0.85, 0.42, 0.3, 1)
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_jugad"]
-material = SubResource("StandardMaterial3D_jugad")
-radius = 0.35
-height = 1.8
-radial_segments = 8
-rings = 3
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jaeu2"]
 size = Vector3(41.96216, 6, 1)
@@ -241,21 +234,27 @@ environment = SubResource("Environment_cozy")
 [node name="Paisaje" type="Node3D" parent="." unique_id=202190623]
 script = ExtResource("3_paisa")
 
-[node name="Jugador" type="CharacterBody3D" parent="." unique_id=1629907694]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.45, 0)
+[node name="Jugador" type="CharacterBody3D" parent="." unique_id=1959520857]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 script = ExtResource("5_jugad")
+ArmaInicial = ExtResource("7_escop")
 
-[node name="Forma" type="CollisionShape3D" parent="Jugador" unique_id=1813907612]
+[node name="Forma" type="CollisionShape3D" parent="Jugador" unique_id=345131775]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_jugad")
 
-[node name="Cuerpo" type="MeshInstance3D" parent="Jugador" unique_id=1210722659]
-mesh = SubResource("CapsuleMesh_jugad")
+[node name="Modelo" parent="Jugador" unique_id=1799166198 instance=ExtResource("6_solda")]
+transform = Transform3D(0.5481, 0, 0, 0, 0.5481, 0, 0, 0, 0.5481, 0, 0.01, 0)
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1782464110 node_paths=PackedStringArray("Jugador")]
+script = ExtResource("8_barra")
+Jugador = NodePath("../Jugador")
 
 [node name="Camara" type="Camera3D" parent="." unique_id=2039848470 node_paths=PackedStringArray("Objetivo", "Paisaje")]
-transform = Transform3D(0.707107, 0, -0.707107, -0.408248, 0.816497, -0.408248, 0.57735, 0.57735, 0.57735, 28.8675, 30.3, 28.8675)
+transform = Transform3D(0.707107, 0, -0.707107, -0.408248, 0.816497, -0.408248, 0.57735, 0.57735, 0.57735, 6.1, 7, 6.1)
 projection = 1
 current = true
-size = 15.0
+size = 11.0
 far = 200.0
 script = ExtResource("4_camar")
 Objetivo = NodePath("../Jugador")

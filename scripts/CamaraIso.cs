@@ -14,26 +14,30 @@ public partial class CamaraIso : Camera3D
 	/// <summary>Grados mirando hacia abajo (35.26 = isométrica clásica).</summary>
 	[Export(PropertyHint.Range, "20,80,0.5")] public float Inclinacion { get; set; } = 35.26f;
 	[Export(PropertyHint.Range, "0,360,1")] public float Giro { get; set; } = 45f;
-	[Export(PropertyHint.Range, "10,200,1")] public float Distancia { get; set; } = 50f;
+	/// <summary>Metros de la cámara sobre el jugador.</summary>
+	[Export(PropertyHint.Range, "4,60,0.5")] public float Altura { get; set; } = 7f;
+	/// <summary>Altura del punto del jugador que queda en el centro.</summary>
+	[Export] public float AlturaFoco { get; set; } = 0.9f;
 	[Export(PropertyHint.Range, "1,30,0.5")] public float Suavizado { get; set; } = 8f;
 
 	[ExportGroup("Zoom (metros de alto visibles)")]
-	[Export] public float Alto { get; set; } = 15f;
+	[Export] public float Alto { get; set; } = 11f;
 	[Export] public float AltoMinimo { get; set; } = 7f;
-	[Export] public float AltoMaximo { get; set; } = 30f;
+	[Export] public float AltoMaximo { get; set; } = 16f;
 	/// <summary>Factor por cada paso de rueda.</summary>
 	[Export(PropertyHint.Range, "1.02,1.5,0.01")] public float PasoZoom { get; set; } = 1.12f;
 
 	private Vector3 _foco;
+	private float Distancia => (Altura - AlturaFoco) / MathF.Sin(Mathf.DegToRad(Inclinacion));
 
 	public override void _Ready()
 	{
 		Projection = ProjectionType.Orthogonal;
 		KeepAspect = KeepAspectEnum.Height;
-		Near = 0.5f;
-		Far = Distancia * 4f;
+		Near = 0.05f;
+		Far = 200f;
 		Size = Alto;
-		if (Objetivo != null) _foco = Objetivo.GlobalPosition;
+		if (Objetivo != null) _foco = Objetivo.GlobalPosition + Vector3.Up * AlturaFoco;
 		Colocar();
 	}
 
@@ -49,8 +53,10 @@ public partial class CamaraIso : Camera3D
 	public override void _Process(double delta)
 	{
 		float t = 1f - MathF.Exp(-Suavizado * (float)delta);
-		if (Objetivo != null) _foco = _foco.Lerp(Objetivo.GetGlobalTransformInterpolated().Origin, t);
-		Size = Mathf.Lerp(Size, Alto, t);
+		if (Objetivo != null) _foco = _foco.Lerp(Objetivo.GetGlobalTransformInterpolated().Origin + Vector3.Up * AlturaFoco, t);
+		// Límite para que el borde inferior de la pantalla no quede bajo el suelo.
+		float tope = 2f * (Altura - 0.3f) / MathF.Cos(Mathf.DegToRad(Inclinacion));
+		Size = Mathf.Lerp(Size, MathF.Min(Alto, tope), t);
 		Colocar();
 	}
 
