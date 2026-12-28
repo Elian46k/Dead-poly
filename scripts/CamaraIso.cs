@@ -10,6 +10,9 @@ public partial class CamaraIso : Camera3D
 	[Export] public Node3D Objetivo { get; set; }
 	[Export] public IslaPaisaje Paisaje { get; set; }
 
+	/// <summary>Sol cuyas sombras se limitan a lo que abarca la cámara.</summary>
+	[Export] public DirectionalLight3D Sol { get; set; }
+
 	[ExportGroup("Vista")]
 	/// <summary>Grados mirando hacia abajo (35.26 = isométrica clásica).</summary>
 	[Export(PropertyHint.Range, "20,80,0.5")] public float Inclinacion { get; set; } = 35.26f;
@@ -19,6 +22,9 @@ public partial class CamaraIso : Camera3D
 	/// <summary>Altura del punto del jugador que queda en el centro.</summary>
 	[Export] public float AlturaFoco { get; set; } = 0.9f;
 	[Export(PropertyHint.Range, "1,30,0.5")] public float Suavizado { get; set; } = 8f;
+
+	/// <summary>Metros extra del plano lejano: cubre el suelo y el agua bajo el punto mirado.</summary>
+	[Export] public float MargenLejano { get; set; } = 5f;
 
 	[ExportGroup("Zoom (metros de alto visibles)")]
 	[Export] public float Alto { get; set; } = 11f;
@@ -35,7 +41,6 @@ public partial class CamaraIso : Camera3D
 		Projection = ProjectionType.Orthogonal;
 		KeepAspect = KeepAspectEnum.Height;
 		Near = 0.05f;
-		Far = 200f;
 		Size = Alto;
 		if (Objetivo != null) _foco = Objetivo.GlobalPosition + Vector3.Up * AlturaFoco;
 		Colocar();
@@ -65,6 +70,15 @@ public partial class CamaraIso : Camera3D
 		var rotacion = new Vector3(Mathf.DegToRad(-Inclinacion), Mathf.DegToRad(Giro), 0f);
 		var base_ = Basis.FromEuler(rotacion);
 		GlobalTransform = new Transform3D(base_, _foco + base_.Z * Distancia);
+
+		// Plano lejano justo detrás de lo que asoma por arriba de la pantalla.
+		float inclinacion = Mathf.DegToRad(Inclinacion);
+		float lejos = Distancia + Size * 0.5f / MathF.Tan(inclinacion) + MargenLejano;
+		if (MathF.Abs(lejos - Far) > 0.25f)
+		{
+			Far = lejos;
+			if (Sol != null) Sol.DirectionalShadowMaxDistance = lejos;
+		}
 
 		if (Paisaje == null) return;
 		// Radio en el suelo que cubre toda la pantalla (la inclinación alarga el fondo).

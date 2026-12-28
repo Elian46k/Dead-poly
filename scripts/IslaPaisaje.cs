@@ -42,9 +42,9 @@ public partial class IslaPaisaje : Node3D
 	[Export] public Vector2 EscalaMinMax { get; set; } = new(0.7f, 1.35f);
 	[Export(PropertyHint.Range, "0.05,1,0.01")] public float AlturaMata { get; set; } = 0.36f;
 	[Export(PropertyHint.Range, "0,0.3,0.01")] public float VariacionColor { get; set; } = 0.1f;
-	[Export(PropertyHint.Range, "4,64,1")] public float TamanoZona { get; set; } = 16f;
+	[Export(PropertyHint.Range, "4,64,1")] public float TamanoZona { get; set; } = 12f;
 	/// <summary>Margen extra alrededor de la pantalla en el que se siguen mostrando zonas.</summary>
-	[Export(PropertyHint.Range, "0,60,1")] public float MargenVisible { get; set; } = 6f;
+	[Export(PropertyHint.Range, "0,60,1")] public float MargenVisible { get; set; } = 1f;
 
 	[ExportGroup("Viento")]
 	[Export(PropertyHint.Range, "0,0.6,0.01")] public float FuerzaViento { get; set; } = 0.1f;
@@ -58,13 +58,28 @@ public partial class IslaPaisaje : Node3D
 	private const float TexelMetros = 0.35f;
 	private const float MargenMapa = 2f;
 
-	private readonly List<(MultiMeshInstance3D Nodo, Vector2 Centro)> _zonas = new();
+	private sealed class Zona
+	{
+		public MultiMeshInstance3D Nodo;
+		public Vector2 Centro;
+		public bool Visible = true; // copia local: evita preguntar al motor cada fotograma
+	}
+
+	private readonly List<Zona> _zonas = new();
 	private float[] _mapa; // RGBA por texel
 	private int _ancho, _alto;
 	private Vector2 _origen, _tamano;
 	private float _alturaSuelo;
 
 	public override void _Ready() => Regenerar();
+
+	/// <summary>Metros desde el punto hasta la costa; 0 si está fuera de la isla.</summary>
+	public float DistanciaAlBorde(float x, float z)
+	{
+		if (_mapa == null || x < _origen.X || z < _origen.Y || x > _origen.X + _tamano.X || z > _origen.Y + _tamano.Y)
+			return 0f;
+		return Muestrear(x, z).X;
+	}
 
 	public void Regenerar()
 	{
@@ -218,7 +233,7 @@ public partial class IslaPaisaje : Node3D
 
 	private void Sembrar()
 	{
-		foreach (var (nodo, _) in _zonas) nodo.QueueFree();
+		foreach (var zona in _zonas) zona.Nodo.QueueFree();
 		_zonas.Clear();
 		TotalMatas = 0;
 		if (Densidad <= 0f) return;
@@ -303,7 +318,7 @@ public partial class IslaPaisaje : Node3D
 			};
 			// Sin Owner: se regenera al cargar y no engorda el .tscn.
 			AddChild(nodo);
-			_zonas.Add((nodo, centro));
+			_zonas.Add(new Zona { Nodo = nodo, Centro = centro });
 			TotalMatas += transformadas.Count;
 		}
 		ZonasVisibles = _zonas.Count;
@@ -339,10 +354,10 @@ public partial class IslaPaisaje : Node3D
 		float alcance = radio + MargenVisible + TamanoZona * 0.71f;
 		var f = new Vector2(foco.X, foco.Z);
 		int visibles = 0;
-		foreach (var (nodo, centro) in _zonas)
+		foreach (var zona in _zonas)
 		{
-			bool ver = centro.DistanceSquaredTo(f) <= alcance * alcance;
-			if (nodo.Visible != ver) nodo.Visible = ver;
+			bool ver = zona.Centro.DistanceSquaredTo(f) <= alcance * alcance;
+			if (zona.Visible != ver) zona.Nodo.Visible = zona.Visible = ver;
 			if (ver) visibles++;
 		}
 		ZonasVisibles = visibles;

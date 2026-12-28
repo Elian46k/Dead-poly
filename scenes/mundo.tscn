@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" uid="uid://b6a27p83bapst" path="res://assets/models/soldado.glb" id="6_solda"]
 [ext_resource type="PackedScene" uid="uid://bfpfpd8yxg852" path="res://assets/models/escopeta.glb" id="7_escop"]
 [ext_resource type="Script" uid="uid://bdapuxu35wc1x" path="res://scripts/BarraVida.cs" id="8_barra"]
+[ext_resource type="Script" uid="uid://cfqdv00p8es7a" path="res://scripts/AguaBloques.cs" id="9_agua"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -218,15 +219,18 @@ size = Vector3(39.341663, 6, 1)
 
 [node name="Isla" parent="." unique_id=674795075 instance=ExtResource("1_a2ps7")]
 
-[node name="Agua" type="MeshInstance3D" parent="." unique_id=1740647235]
+[node name="Agua" type="MeshInstance3D" parent="." unique_id=1740647235 node_paths=PackedStringArray("Paisaje")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+cast_shadow = 0
 mesh = SubResource("PlaneMesh_vwj67")
+script = ExtResource("9_agua")
+Paisaje = NodePath("../Paisaje")
 
 [node name="Sol" type="DirectionalLight3D" parent="." unique_id=578619552]
 transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.76604444, 0.5, -0.66341394, 0.5566704, 0, 47.88474, 0)
 light_color = Color(1, 0.94, 0.82, 1)
 shadow_enabled = true
-directional_shadow_mode = 1
+directional_shadow_mode = 0
 
 [node name="Ambiente" type="WorldEnvironment" parent="." unique_id=2085426780]
 environment = SubResource("Environment_cozy")
@@ -250,15 +254,16 @@ transform = Transform3D(0.5481, 0, 0, 0, 0.5481, 0, 0, 0, 0.5481, 0, 0.01, 0)
 script = ExtResource("8_barra")
 Jugador = NodePath("../Jugador")
 
-[node name="Camara" type="Camera3D" parent="." unique_id=2039848470 node_paths=PackedStringArray("Objetivo", "Paisaje")]
+[node name="Camara" type="Camera3D" parent="." unique_id=2039848470 node_paths=PackedStringArray("Objetivo", "Paisaje", "Sol")]
 transform = Transform3D(0.707107, 0, -0.707107, -0.408248, 0.816497, -0.408248, 0.57735, 0.57735, 0.57735, 6.1, 7, 6.1)
 projection = 1
 current = true
 size = 11.0
-far = 200.0
+far = 30.0
 script = ExtResource("4_camar")
 Objetivo = NodePath("../Jugador")
 Paisaje = NodePath("../Paisaje")
+Sol = NodePath("../Sol")
 
 [node name="BordeIsla" type="StaticBody3D" parent="." unique_id=417416600]
 
