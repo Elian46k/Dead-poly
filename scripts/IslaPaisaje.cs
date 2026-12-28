@@ -71,6 +71,9 @@ public partial class IslaPaisaje : Node3D
 	private Vector2 _origen, _tamano;
 	private float _alturaSuelo;
 
+	/// <summary>Altura de la cara superior de la isla.</summary>
+	public float AlturaSuelo => _alturaSuelo;
+
 	public override void _Ready() => Regenerar();
 
 	/// <summary>Metros desde el punto hasta la costa; 0 si está fuera de la isla.</summary>
