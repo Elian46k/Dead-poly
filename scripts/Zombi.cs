@@ -11,7 +11,7 @@ namespace DeadPoly;
 [GlobalClass]
 public partial class Zombi : CharacterBody3D
 {
-	public const uint CapaMundo = 1, CapaJugador = 2, CapaZombis = 4, CapaVegetacion = 8;
+	public const uint CapaMundo = 1, CapaJugador = 2, CapaZombis = 4;
 
 	[Signal] public delegate void RetiradoEventHandler(Zombi zombi);
 
@@ -81,7 +81,7 @@ public partial class Zombi : CharacterBody3D
 		_reloj = GD.Randf() * 10f;
 		_modelo.Position = _baseModelo;
 		CollisionLayer = CapaZombis;
-		CollisionMask = CapaMundo | CapaJugador | CapaZombis | CapaVegetacion;
+		CollisionMask = CapaMundo | CapaJugador | CapaZombis;
 		_forma.Disabled = false;
 		Visible = true;
 		ProcessMode = ProcessModeEnum.Inherit;

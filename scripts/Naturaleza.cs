@@ -5,8 +5,8 @@ using Godot;
 namespace DeadPoly;
 
 /// <summary>
-/// Reparte árboles, arbustos, rocas, plantas y flores por la isla, les pone colisión y vuelve
-/// semitransparente lo que tape al jugador. Entre dos obstáculos cualesquiera queda siempre
+/// Reparte árboles, arbustos, rocas, plantas y flores por la isla, pone colisión a troncos y
+/// rocas y vuelve semitransparente lo que tape al jugador. Entre dos objetos cualesquiera queda siempre
 /// "PasoMinimo" libre, así que no se forman muros ni rincones sin salida.
 /// </summary>
 [Tool]
@@ -34,7 +34,7 @@ public partial class Naturaleza : Node3D
 	[Export(PropertyHint.Range, "0,0.5,0.01")] public float VariacionEscala { get; set; } = 0.12f;
 
 	[ExportGroup("Espacio libre (metros)")]
-	/// <summary>Hueco mínimo entre dos colisiones. El jugador mide 0.7 de ancho y un zombi 0.8.</summary>
+	/// <summary>Hueco mínimo entre dos árboles, arbustos o rocas. El jugador mide 0.7 de ancho y un zombi 0.8.</summary>
 	[Export(PropertyHint.Range, "1,6,0.1")] public float PasoMinimo { get; set; } = 2.2f;
 	[Export(PropertyHint.Range, "2,20,0.5")] public float SeparacionArboles { get; set; } = 7.5f;
 	[Export] public float ClaroInicial { get; set; } = 5f;
@@ -55,7 +55,7 @@ public partial class Naturaleza : Node3D
 		public Mesh Malla;
 		public Transform3D Base; // del espacio de la malla a metros
 		public Material[] Superficies;
-		public Vector2 Centro;   // colisión, relativa al origen
+		public Vector2 Centro;   // huella en el suelo, relativa al origen
 		public float Radio, Alto;
 		public Vector3[] Puntos; // muestras de la superficie, para saber si tapa al jugador
 	}
@@ -204,13 +204,13 @@ public partial class Naturaleza : Node3D
 		var clave = Clave(objeto.Centro);
 		if (!_rejilla.TryGetValue(clave, out var lista)) _rejilla[clave] = lista = new List<Objeto>();
 		lista.Add(objeto);
-		if (Engine.IsEditorHint()) return;
+		// Los arbustos no llevan colisión: se atraviesan.
+		if (Engine.IsEditorHint() || modelo.Clase == Clase.Arbusto) return;
 
-		// Los arbustos frenan el paso pero no los perdigones: van en su propia capa.
 		float alto = modelo.Clase == Clase.Arbol ? 3f : Math.Max(modelo.Alto * escala, 1.2f);
 		var cuerpo = new StaticBody3D
 		{
-			CollisionLayer = modelo.Clase == Clase.Arbusto ? Zombi.CapaVegetacion : Zombi.CapaMundo,
+			CollisionLayer = Zombi.CapaMundo,
 			CollisionMask = 0,
 			Position = new Vector3(objeto.Centro.X, objeto.Sitio.Origin.Y + alto * 0.5f, objeto.Centro.Y),
 		};
@@ -321,7 +321,7 @@ public partial class Naturaleza : Node3D
 		return nueva;
 	}
 
-	/// <summary>Círculo de colisión (solo el tronco en los árboles) y muestras de la superficie.</summary>
+	/// <summary>Huella circular (solo el tronco en los árboles) y muestras de la superficie.</summary>
 	private static void Medir(Modelo modelo)
 	{
 		var min = new Vector2(float.MaxValue, float.MaxValue);
@@ -379,7 +379,7 @@ public partial class Naturaleza : Node3D
 				foreach (var objeto in lista) yield return objeto;
 	}
 
-	/// <summary>Verdadero si un cuerpo de ese radio tocaría un árbol, arbusto o roca.</summary>
+	/// <summary>Verdadero si un círculo de ese radio pisa la huella de un árbol, arbusto o roca.</summary>
 	public bool Ocupado(Vector2 p, float radio)
 	{
 		foreach (var o in Cercanos(p, radio + 2f))
@@ -398,6 +398,7 @@ public partial class Naturaleza : Node3D
 		float cerca = float.MaxValue;
 		foreach (var o in Cercanos(p, alcance + 2f))
 		{
+			if (o.Modelo.Clase == Clase.Arbusto) continue; // se atraviesan
 			var hacia = o.Centro - p;
 			float avance = hacia.Dot(dir);
 			float libre = o.Radio + radio;
@@ -495,7 +496,7 @@ public partial class Naturaleza : Node3D
 		ShaderMaterial Copia(string shader, int prioridad)
 		{
 			var m = new ShaderMaterial { Shader = GD.Load<Shader>(shader), RenderPriority = prioridad };
-			foreach (var nombre in new[] { "textura", "tono", "saturacion", "recorte", "viento", "normal_arriba" })
+			foreach (var nombre in new[] { "textura", "tono", "saturacion", "recorte", "viento", "aleteo", "normal_arriba" })
 				m.SetShaderParameter(nombre, fuente.GetShaderParameter(nombre));
 			return m;
 		}
