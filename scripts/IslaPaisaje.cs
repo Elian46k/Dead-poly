@@ -74,7 +74,24 @@ public partial class IslaPaisaje : Node3D
 	/// <summary>Altura de la cara superior de la isla.</summary>
 	public float AlturaSuelo => _alturaSuelo;
 
+	/// <summary>Rectángulo (XZ) que contiene la isla.</summary>
+	public Rect2 Limites => new(_origen, _tamano);
+
 	public override void _Ready() => Regenerar();
+
+	/// <summary>Terreno en un punto: metros a la costa, distancia con el borde irregular y cantidad de hierba (0..1).</summary>
+	public (float Costa, float Franja, float Verde) Suelo(float x, float z)
+	{
+		if (DistanciaAlBorde(x, z) <= 0f) return (0f, 0f, 0f);
+		var m = Muestrear(x, z);
+		float franja = m.X + m.Y * IrregularidadBorde;
+		return (m.X, franja, Verde(m.Z, franja));
+	}
+
+	// Misma fórmula que isla.gdshader.
+	private float Verde(float mancha, float franja) =>
+		Mathf.SmoothStep(1f - CantidadHierba - SuavidadHierba, 1f - CantidadHierba + SuavidadHierba, mancha)
+		* Mathf.SmoothStep(AnchoArena, AnchoArena + TransicionArena, franja);
 
 	/// <summary>Metros desde el punto hasta la costa; 0 si está fuera de la isla.</summary>
 	public float DistanciaAlBorde(float x, float z)
@@ -252,7 +269,6 @@ public partial class IslaPaisaje : Node3D
 		paso = TamanoZona / porLado;
 		int zx = Mathf.CeilToInt(_tamano.X / TamanoZona);
 		int zz = Mathf.CeilToInt(_tamano.Y / TamanoZona);
-		float limite = 1f - CantidadHierba;
 
 		var transformadas = new List<Transform3D>();
 		var colores = new List<Color>();
@@ -272,11 +288,10 @@ public partial class IslaPaisaje : Node3D
 				float z = esquina.Y + (b + rng.NextSingle()) * paso;
 				var m = Muestrear(x, z);
 
-				// Misma fórmula que isla.gdshader; nunca dentro de la arena.
+				// Nunca dentro de la arena.
 				float d = m.X + m.Y * IrregularidadBorde;
 				if (d < AnchoArena + TransicionArena * 0.6f || m.X < 1f) continue;
-				float verde = Mathf.SmoothStep(limite - SuavidadHierba, limite + SuavidadHierba, m.Z)
-					* Mathf.SmoothStep(AnchoArena, AnchoArena + TransicionArena, d);
+				float verde = Verde(m.Z, d);
 				// Borde de la mancha: las matas se van aclarando en lugar de cortarse.
 				float presencia = (verde - 0.5f) * 2f;
 				if (presencia <= 0f || rng.NextSingle() > presencia + 0.15f) continue;

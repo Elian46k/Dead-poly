@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/naturaleza.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/naturaleza/texturas/MapleTree_Leaves.png" id="2"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/textura = ExtResource("2")
+shader_parameter/recorte = 0.5
+shader_parameter/viento = 0.05
+shader_parameter/normal_arriba = 0.5
+shader_parameter/saturacion = 0.8
+shader_parameter/tono = Color(0.92, 0.85, 0.8, 1)

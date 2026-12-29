@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://scenes/zombi_hombre.tscn" id="11_zomh"]
 [ext_resource type="PackedScene" path="res://scenes/zombi_mujer.tscn" id="12_zomm"]
 [ext_resource type="Script" path="res://scripts/DisparoEscopeta.cs" id="13_dispa"]
+[ext_resource type="Script" path="res://scripts/Naturaleza.cs" id="14_natur"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -246,7 +247,7 @@ script = ExtResource("3_paisa")
 [node name="Jugador" type="CharacterBody3D" parent="." unique_id=1959520857]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 collision_layer = 2
-collision_mask = 5
+collision_mask = 13
 script = ExtResource("5_jugad")
 ArmaInicial = ExtResource("7_escop")
 
@@ -260,11 +261,17 @@ transform = Transform3D(0.5481, 0, 0, 0, 0.5481, 0, 0, 0, 0.5481, 0, 0.01, 0)
 [node name="Escopeta" type="Node" parent="Jugador"]
 script = ExtResource("13_dispa")
 
-[node name="Zombis" type="Node3D" parent="." node_paths=PackedStringArray("Jugador", "Paisaje")]
+[node name="Naturaleza" type="Node3D" parent="." node_paths=PackedStringArray("Paisaje", "Jugador")]
+script = ExtResource("14_natur")
+Paisaje = NodePath("../Paisaje")
+Jugador = NodePath("../Jugador")
+
+[node name="Zombis" type="Node3D" parent="." node_paths=PackedStringArray("Jugador", "Paisaje", "Naturaleza")]
 script = ExtResource("10_gesto")
 Tipos = Array[PackedScene]([ExtResource("11_zomh"), ExtResource("12_zomm")])
 Jugador = NodePath("../Jugador")
 Paisaje = NodePath("../Paisaje")
+Naturaleza = NodePath("../Naturaleza")
 
 [node name="Hud" type="CanvasLayer" parent="." unique_id=1782464110 node_paths=PackedStringArray("Jugador")]
 script = ExtResource("8_barra")

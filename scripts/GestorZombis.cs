@@ -10,6 +10,7 @@ public partial class GestorZombis : Node3D
 	[Export] public Godot.Collections.Array<PackedScene> Tipos { get; set; } = new();
 	[Export] public Jugador Jugador { get; set; }
 	[Export] public IslaPaisaje Paisaje { get; set; }
+	[Export] public Naturaleza Naturaleza { get; set; }
 
 	[ExportGroup("Tandas")]
 	/// <summary>Zombis en escena a la vez, contando los cadáveres que aún no se han retirado.</summary>
@@ -53,6 +54,7 @@ public partial class GestorZombis : Node3D
 		zombi.Name = $"Zombi{Creados++}";
 		zombi.Objetivo = Jugador;
 		zombi.Paisaje = Paisaje;
+		zombi.Naturaleza = Naturaleza;
 		zombi.Vecinos = _activos;
 		zombi.Retirado += Retirar;
 		AddChild(zombi);
@@ -109,6 +111,7 @@ public partial class GestorZombis : Node3D
 				if (Paisaje.DistanciaAlBorde(p.X, p.Z) < 2f) continue;
 				p.Y = Paisaje.AlturaSuelo;
 			}
+			if (Naturaleza != null && Naturaleza.Ocupado(new Vector2(p.X, p.Z), 0.6f)) continue;
 			if (EnPantalla(p) || _activos.Exists(z => z.GlobalPosition.DistanceSquaredTo(p) < 1.5f)) continue;
 			return p;
 		}

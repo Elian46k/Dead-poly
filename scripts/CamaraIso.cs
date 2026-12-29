@@ -17,8 +17,11 @@ public partial class CamaraIso : Camera3D
 	/// <summary>Grados mirando hacia abajo (35.26 = isométrica clásica).</summary>
 	[Export(PropertyHint.Range, "20,80,0.5")] public float Inclinacion { get; set; } = 35.26f;
 	[Export(PropertyHint.Range, "0,360,1")] public float Giro { get; set; } = 45f;
-	/// <summary>Metros de la cámara sobre el jugador.</summary>
-	[Export(PropertyHint.Range, "4,60,0.5")] public float Altura { get; set; } = 7f;
+	/// <summary>
+	/// Metros de la cámara sobre el jugador. Al ser ortogonal no cambia el encuadre; debe bastar
+	/// para que las copas de los árboles más altos no queden cortadas por el plano cercano.
+	/// </summary>
+	[Export(PropertyHint.Range, "4,60,0.5")] public float Altura { get; set; } = 16f;
 	/// <summary>Altura del punto del jugador que queda en el centro.</summary>
 	[Export] public float AlturaFoco { get; set; } = 0.9f;
 	[Export(PropertyHint.Range, "1,30,0.5")] public float Suavizado { get; set; } = 8f;

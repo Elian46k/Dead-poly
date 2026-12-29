@@ -11,7 +11,7 @@ namespace DeadPoly;
 [GlobalClass]
 public partial class Zombi : CharacterBody3D
 {
-	public const uint CapaMundo = 1, CapaJugador = 2, CapaZombis = 4;
+	public const uint CapaMundo = 1, CapaJugador = 2, CapaZombis = 4, CapaVegetacion = 8;
 
 	[Signal] public delegate void RetiradoEventHandler(Zombi zombi);
 
@@ -41,6 +41,7 @@ public partial class Zombi : CharacterBody3D
 	[Export] public float AlzadoMuerte { get; set; } = 0.13f;
 
 	public IslaPaisaje Paisaje { get; set; }
+	public Naturaleza Naturaleza { get; set; }
 	/// <summary>Todos los zombis activos, para no amontonarse.</summary>
 	public List<Zombi> Vecinos { get; set; }
 	public int Vida { get; private set; }
@@ -62,6 +63,8 @@ public partial class Zombi : CharacterBody3D
 			_animador.GetAnimation(nombre).LoopMode = Animation.LoopModeEnum.Linear;
 		// El suelo es plano: no hace falta gravedad ni chocar contra él.
 		MotionMode = MotionModeEnum.Floating;
+		// Que resbale también al chocar de frente con un tronco.
+		WallMinSlideAngle = 0f;
 	}
 
 	/// <summary>Lo saca del pool en la posición dada (a ras de suelo).</summary>
@@ -78,7 +81,7 @@ public partial class Zombi : CharacterBody3D
 		_reloj = GD.Randf() * 10f;
 		_modelo.Position = _baseModelo;
 		CollisionLayer = CapaZombis;
-		CollisionMask = CapaMundo | CapaJugador | CapaZombis;
+		CollisionMask = CapaMundo | CapaJugador | CapaZombis | CapaVegetacion;
 		_forma.Disabled = false;
 		Visible = true;
 		ProcessMode = ProcessModeEnum.Inherit;
@@ -154,6 +157,10 @@ public partial class Zombi : CharacterBody3D
 		else if (!presa) // sin presa, deambula despacio
 			deseada = Vector3.Forward.Rotated(Vector3.Up, _fase1 + vaiven * 2f) * Velocidad * 0.35f;
 		if (_ataque > 0f || _aturdido > 0f) deseada = Vector3.Zero;
+
+		// Rodea troncos y rocas, salvo los que quedan detrás de la presa.
+		if (Naturaleza != null)
+			deseada = Naturaleza.Rodear(GlobalPosition, deseada, 0.5f, presa ? Math.Min(distancia, 2.5f) : 2.5f);
 
 		var v = deseada + Separacion() * 1.6f;
 		v = v.LimitLength(Velocidad * 1.2f) + _empuje;
