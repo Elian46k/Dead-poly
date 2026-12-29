@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/desert_eagle.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Nombre = "Desert Eagle"
+Modelo = ExtResource("2")
+Boca = Vector3(0, 0.157, 0.576)
+ApoyoIzquierdo = Vector3(0.12, -0.1, 0.02)
+ColorBrillo = Color(1, 0.78, 0.25, 1)
+Cadencia = 2.0
+Danio = 150
+Imprecision = 0.5
+Alcance = 16.0
+Empuje = 1.6
+Cargador = 7
+TiempoRecarga = 1.4

@@ -6,15 +6,22 @@
 [ext_resource type="Script" uid="uid://dhda4xyml1t1f" path="res://scripts/CamaraIso.cs" id="4_camar"]
 [ext_resource type="Script" uid="uid://bn8kkj7x46fg6" path="res://scripts/Jugador.cs" id="5_jugad"]
 [ext_resource type="PackedScene" uid="uid://b6a27p83bapst" path="res://assets/models/soldado.glb" id="6_solda"]
-[ext_resource type="PackedScene" uid="uid://bfpfpd8yxg852" path="res://assets/models/escopeta.glb" id="7_escop"]
+[ext_resource type="Resource" path="res://assets/armas/escopeta.tres" id="7_escop"]
 [ext_resource type="Script" uid="uid://bdapuxu35wc1x" path="res://scripts/BarraVida.cs" id="8_barra"]
 [ext_resource type="Script" uid="uid://cfqdv00p8es7a" path="res://scripts/AguaBloques.cs" id="9_agua"]
 
 [ext_resource type="Script" path="res://scripts/GestorZombis.cs" id="10_gesto"]
 [ext_resource type="PackedScene" path="res://scenes/zombi_hombre.tscn" id="11_zomh"]
 [ext_resource type="PackedScene" path="res://scenes/zombi_mujer.tscn" id="12_zomm"]
-[ext_resource type="Script" path="res://scripts/DisparoEscopeta.cs" id="13_dispa"]
+[ext_resource type="Script" path="res://scripts/DisparoArma.cs" id="13_dispa"]
 [ext_resource type="Script" path="res://scripts/Naturaleza.cs" id="14_natur"]
+[ext_resource type="Script" path="res://scripts/GestorArmas.cs" id="15_armas"]
+[ext_resource type="Script" path="res://scripts/Partida.cs" id="16_parti"]
+[ext_resource type="Resource" path="res://assets/armas/desert_eagle.tres" id="17_deser"]
+[ext_resource type="Resource" path="res://assets/armas/recortada.tres" id="18_recor"]
+[ext_resource type="Resource" path="res://assets/armas/gatling.tres" id="19_gatli"]
+[ext_resource type="Resource" path="res://assets/armas/aa12.tres" id="20_aa12"]
+[ext_resource type="Resource" path="res://assets/armas/mp5.tres" id="21_mp5"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -258,7 +265,7 @@ shape = SubResource("CapsuleShape3D_jugad")
 [node name="Modelo" parent="Jugador" unique_id=1799166198 instance=ExtResource("6_solda")]
 transform = Transform3D(0.5481, 0, 0, 0, 0.5481, 0, 0, 0, 0.5481, 0, 0.01, 0)
 
-[node name="Escopeta" type="Node" parent="Jugador"]
+[node name="DisparoArma" type="Node" parent="Jugador"]
 script = ExtResource("13_dispa")
 
 [node name="Naturaleza" type="Node3D" parent="." node_paths=PackedStringArray("Paisaje", "Jugador")]
@@ -272,6 +279,18 @@ Tipos = Array[PackedScene]([ExtResource("11_zomh"), ExtResource("12_zomm")])
 Jugador = NodePath("../Jugador")
 Paisaje = NodePath("../Paisaje")
 Naturaleza = NodePath("../Naturaleza")
+
+[node name="Armas" type="Node3D" parent="." node_paths=PackedStringArray("Jugador", "Paisaje", "Naturaleza")]
+script = ExtResource("15_armas")
+Armas = [ExtResource("17_deser"), ExtResource("18_recor"), ExtResource("19_gatli"), ExtResource("20_aa12"), ExtResource("21_mp5")]
+Jugador = NodePath("../Jugador")
+Paisaje = NodePath("../Paisaje")
+Naturaleza = NodePath("../Naturaleza")
+
+[node name="Partida" type="CanvasLayer" parent="." node_paths=PackedStringArray("Jugador", "Zombis")]
+script = ExtResource("16_parti")
+Jugador = NodePath("../Jugador")
+Zombis = NodePath("../Zombis")
 
 [node name="Hud" type="CanvasLayer" parent="." unique_id=1782464110 node_paths=PackedStringArray("Jugador")]
 script = ExtResource("8_barra")

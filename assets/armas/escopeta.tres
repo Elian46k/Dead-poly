@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/escopeta.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Nombre = "Escopeta"
+Modelo = ExtResource("2")
+Boca = Vector3(0, 0.119, 0.999)
+Cadencia = 1.3
+Danio = 14
+Perdigones = 8
+Apertura = 22.0
+Alcance = 9.0

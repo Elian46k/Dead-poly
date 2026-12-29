@@ -14,6 +14,7 @@ public partial class Zombi : CharacterBody3D
 	public const uint CapaMundo = 1, CapaJugador = 2, CapaZombis = 4;
 
 	[Signal] public delegate void RetiradoEventHandler(Zombi zombi);
+	[Signal] public delegate void EliminadoEventHandler();
 
 	[Export] public Node3D Objetivo { get; set; }
 	[Export] public float Velocidad { get; set; } = 1.5f;
@@ -123,6 +124,7 @@ public partial class Zombi : CharacterBody3D
 		_forma.SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
 		_animador.SpeedScale = 1f;
 		_animador.Play("Death", 0.1);
+		EmitSignal(SignalName.Eliminado);
 	}
 
 	public override void _PhysicsProcess(double delta)

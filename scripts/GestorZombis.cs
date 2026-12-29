@@ -7,6 +7,8 @@ namespace DeadPoly;
 [GlobalClass]
 public partial class GestorZombis : Node3D
 {
+	[Signal] public delegate void EliminadosCambiadoEventHandler(int eliminados);
+
 	[Export] public Godot.Collections.Array<PackedScene> Tipos { get; set; } = new();
 	[Export] public Jugador Jugador { get; set; }
 	[Export] public IslaPaisaje Paisaje { get; set; }
@@ -31,6 +33,7 @@ public partial class GestorZombis : Node3D
 
 	public IReadOnlyList<Zombi> Activos => _activos;
 	public int Creados { get; private set; }
+	public int Eliminados { get; private set; }
 
 	private readonly List<Zombi> _activos = new();
 	private readonly List<Stack<Zombi>> _pool = new();
@@ -57,6 +60,7 @@ public partial class GestorZombis : Node3D
 		zombi.Naturaleza = Naturaleza;
 		zombi.Vecinos = _activos;
 		zombi.Retirado += Retirar;
+		zombi.Eliminado += () => EmitSignal(SignalName.EliminadosCambiado, ++Eliminados);
 		AddChild(zombi);
 		zombi.Desactivar();
 		_tipoDe[zombi] = tipo;

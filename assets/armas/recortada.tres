@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/recortada.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Nombre = "Double Shotgun"
+Modelo = ExtResource("2")
+Boca = Vector3(0, 0.057, 1.032)
+ApoyoIzquierdo = Vector3(0.12, -0.08, 0.5)
+ColorBrillo = Color(1, 0.42, 0.22, 1)
+Cadencia = 2.5
+Danio = 50
+DanioUnicoPorDisparo = true
+Perdigones = 14
+Apertura = 40.0
+Alcance = 8.0
+Empuje = 1.8
+Cargador = 2
+TiempoRecarga = 1.3

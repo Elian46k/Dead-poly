@@ -1,15 +1,18 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace DeadPoly;
 
-/// <summary>Soldado: WASD, Shift para correr, apunta con el ratón, dispara con clic izquierdo.</summary>
+/// <summary>Soldado: WASD, Shift para correr, apunta con el ratón, dispara con clic izquierdo, R recarga, Q o 1-9 cambian de arma.</summary>
 [GlobalClass]
 public partial class Jugador : CharacterBody3D
 {
 	[Signal] public delegate void VidaCambiadaEventHandler(int vida, int maxima);
 	[Signal] public delegate void DisparoEventHandler(Vector3 origen, Vector3 direccion);
 	[Signal] public delegate void MuertoEventHandler();
+	/// <summary>Cambió el arma, sus balas o el estado de la recarga.</summary>
+	[Signal] public delegate void ArmaCambiadaEventHandler();
 
 	[ExportGroup("Movimiento")]
 	[Export] public float Velocidad { get; set; } = 2.5f;
@@ -20,14 +23,10 @@ public partial class Jugador : CharacterBody3D
 	[Export] public float RitmoCorrer { get; set; } = 2f;
 
 	[ExportGroup("Arma")]
-	/// <summary>Escena con el origen en la empuñadura y el cañón hacia +Z.</summary>
-	[Export] public PackedScene ArmaInicial { get; set; }
+	[Export] public Arma ArmaInicial { get; set; }
 	[Export] public string HuesoMano { get; set; } = "Fist.R";
 	/// <summary>Empuñadura en la pose de apuntado, en unidades del modelo (ver art/construir.py).</summary>
 	[Export] public Vector3 Agarre { get; set; } = new(-0.208f, 1.485f, 0.393f);
-	[Export] public Vector3 Boca { get; set; } = new(0f, 0.119f, 0.999f);
-	/// <summary>Disparos por segundo.</summary>
-	[Export(PropertyHint.Range, "0.2,10,0.1")] public float Cadencia { get; set; } = 1.3f;
 	[Export] public float DuracionFogonazo { get; set; } = 0.07f;
 
 	[ExportGroup("Vida")]
@@ -38,6 +37,9 @@ public partial class Jugador : CharacterBody3D
 
 	public int Vida { get; private set; }
 	public bool EstaMuerto => Vida <= 0;
+	public Arma ArmaActual => _ranura?.Arma;
+	public int Balas => _ranura?.Balas ?? 0;
+	public bool Recargando => _recarga > 0f;
 
 	private static readonly string[] HuesosSuperiores =
 	{
@@ -45,6 +47,19 @@ public partial class Jugador : CharacterBody3D
 		"Shoulder.R", "UpperArm.R", "LowerArm.R", "Fist.R",
 	};
 
+	private sealed class Ranura
+	{
+		public Arma Arma;
+		public int Balas;
+	}
+
+	private readonly List<Ranura> _inventario = new();
+	private Ranura _ranura;
+	private float _recarga;
+	private BoneAttachment3D _mano;
+	private Transform3D _agarre; // de la mano a la empuñadura
+	private Node3D _modeloArma, _apoyo;
+	private TwoBoneIK3D _ik;
 	private Node3D _modelo;
 	private AnimationTree _arbol;
 	private Node3D _boca;
@@ -63,13 +78,13 @@ public partial class Jugador : CharacterBody3D
 		foreach (var nombre in new[] { "Idle_Gun", "Walk_Gun", "Run_Gun" })
 			animador.GetAnimation(nombre).LoopMode = Animation.LoopModeEnum.Linear;
 
-		Equipar(animador, esqueleto);
+		PrepararMano(animador, esqueleto);
 		CrearArbol(animador);
+		if (ArmaInicial != null) Recoger(ArmaInicial);
 	}
 
-	private void Equipar(AnimationPlayer animador, Skeleton3D esqueleto)
+	private void PrepararMano(AnimationPlayer animador, Skeleton3D esqueleto)
 	{
-		if (ArmaInicial == null) return;
 		// Se pone la pose de apuntado para calcular dónde queda el arma respecto a la mano.
 		animador.Play("Idle_Gun");
 		animador.Seek(0.0, true);
@@ -82,18 +97,74 @@ public partial class Jugador : CharacterBody3D
 			return;
 		}
 
-		var mano = new BoneAttachment3D { Name = "ManoArma", BoneName = esqueleto.GetBoneName(hueso) };
-		esqueleto.AddChild(mano);
-		var arma = ArmaInicial.Instantiate<Node3D>();
-		arma.Transform = esqueleto.GetBoneGlobalPose(hueso).AffineInverse() * new Transform3D(Basis.Identity, Agarre);
-		mano.AddChild(arma);
-
-		_boca = new Marker3D { Name = "Boca", Position = Boca };
-		arma.AddChild(_boca);
+		_mano = new BoneAttachment3D { Name = "ManoArma", BoneName = esqueleto.GetBoneName(hueso) };
+		esqueleto.AddChild(_mano);
+		_agarre = esqueleto.GetBoneGlobalPose(hueso).AffineInverse() * new Transform3D(Basis.Identity, Agarre);
 		_fogonazo = CrearFogonazo();
+		_boca = new Marker3D { Name = "Boca" };
 		_boca.AddChild(_fogonazo);
-		_alturaArma = (Agarre.Y + Boca.Y) * _modelo.Scale.Y;
+		_mano.AddChild(_boca);
 		animador.Stop();
+		CrearApoyo(esqueleto);
+	}
+
+	/// <summary>IK del brazo izquierdo: cada arma se sujeta por un sitio distinto.</summary>
+	private void CrearApoyo(Skeleton3D esqueleto)
+	{
+		string Hueso(string nombre) => esqueleto.FindBone(nombre) >= 0 ? nombre : nombre.Replace('.', '_');
+		_apoyo = new Marker3D { Name = "ApoyoIzquierdo" };
+		_mano.AddChild(_apoyo);
+		var codo = new Marker3D { Name = "CodoIzquierdo", Position = new Vector3(1.2f, 0.6f, 0.2f) };
+		esqueleto.AddChild(codo);
+		_ik = new TwoBoneIK3D { Name = "BrazoIzquierdo", SettingCount = 1, Active = false };
+		esqueleto.AddChild(_ik);
+		_ik.SetRootBoneName(0, Hueso("UpperArm.L"));
+		_ik.SetMiddleBoneName(0, Hueso("LowerArm.L"));
+		_ik.SetEndBoneName(0, Hueso("Fist.L"));
+		_ik.SetTargetNode(0, _ik.GetPathTo(_apoyo));
+		_ik.SetPoleNode(0, _ik.GetPathTo(codo));
+	}
+
+	/// <summary>Añade el arma al inventario (o le rellena el cargador) y la empuña.</summary>
+	public void Recoger(Arma arma)
+	{
+		int i = _inventario.FindIndex(r => r.Arma == arma);
+		if (i < 0)
+		{
+			i = _inventario.Count;
+			_inventario.Add(new Ranura { Arma = arma });
+		}
+		_inventario[i].Balas = arma.Cargador;
+		Empunar(i);
+	}
+
+	private void Empunar(int indice)
+	{
+		if (_mano == null || indice < 0 || indice >= _inventario.Count) return;
+		_ranura = _inventario[indice];
+		_recarga = 0f;
+		_enfriamiento = 0.15f;
+		_tiempoFogonazo = 0f;
+		_fogonazo.Visible = false;
+
+		var arma = _ranura.Arma;
+		_modeloArma?.QueueFree();
+		_modeloArma = arma.Modelo.Instantiate<Node3D>();
+		_modeloArma.Transform = _agarre;
+		_mano.AddChild(_modeloArma);
+		_boca.Transform = _agarre * new Transform3D(Basis.Identity, arma.Boca);
+		_apoyo.Transform = _agarre * new Transform3D(Basis.Identity, arma.ApoyoIzquierdo);
+		_ik.Active = arma.ApoyoIzquierdo != Vector3.Zero;
+		_alturaArma = (Agarre.Y + arma.Boca.Y) * _modelo.Scale.Y;
+		if (arma.Cargador > 0 && _ranura.Balas <= 0) Recargar(); // se guardó vacía
+		EmitSignal(SignalName.ArmaCambiada);
+	}
+
+	private void Recargar()
+	{
+		if (_ranura == null || Recargando || _ranura.Balas >= _ranura.Arma.Cargador) return;
+		_recarga = _ranura.Arma.TiempoRecarga;
+		EmitSignal(SignalName.ArmaCambiada);
 	}
 
 	/// <summary>Estado (quieto/caminar/correr) -> ritmo -> disparo (solo tronco) -> muerte.</summary>
@@ -186,9 +257,19 @@ public partial class Jugador : CharacterBody3D
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		// Tecla de prueba.
-		if (@event is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.K })
-			RecibirDanio(25);
+		if (EstaMuerto || @event is not InputEventKey { Pressed: true, Echo: false } tecla) return;
+		switch (tecla.PhysicalKeycode)
+		{
+			case Key.K: RecibirDanio(25); break; // tecla de prueba
+			case Key.R: Recargar(); break;
+			case Key.Q when _inventario.Count > 1:
+				Empunar((_inventario.IndexOf(_ranura) + 1) % _inventario.Count);
+				break;
+			case >= Key.Key1 and <= Key.Key9:
+				int indice = (int)(tecla.PhysicalKeycode - Key.Key1);
+				if (indice < _inventario.Count && _inventario[indice] != _ranura) Empunar(indice);
+				break;
+		}
 	}
 
 	public void RecibirDanio(int cantidad)
@@ -199,6 +280,7 @@ public partial class Jugador : CharacterBody3D
 		if (!EstaMuerto) return;
 
 		if (_fogonazo != null) _fogonazo.Visible = false;
+		if (_ik != null) _ik.Active = false;
 		_arbol.Set("parameters/disparo/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
 		_arbol.Set("parameters/ritmo/scale", 1f);
 		_arbol.Set("parameters/vida/transition_request", "muerto");
@@ -209,13 +291,21 @@ public partial class Jugador : CharacterBody3D
 	public override void _Process(double delta)
 	{
 		float dt = (float)delta;
-		_enfriamiento = Math.Max(_enfriamiento - dt, 0f);
+		// Se conserva el retraso de hasta un fotograma para no perder cadencia en las armas rápidas.
+		_enfriamiento = Math.Max(_enfriamiento - dt, -dt);
 		if (_tiempoFogonazo > 0f && (_tiempoFogonazo -= dt) <= 0f && _fogonazo != null)
 			_fogonazo.Visible = false;
 		if (EstaMuerto) return;
 
+		if (Recargando && (_recarga -= dt) <= 0f)
+		{
+			_recarga = 0f;
+			_ranura.Balas = _ranura.Arma.Cargador;
+			EmitSignal(SignalName.ArmaCambiada);
+		}
+
 		Apuntar(dt);
-		if (Input.IsMouseButtonPressed(MouseButton.Left) && _enfriamiento <= 0f)
+		if (Input.IsMouseButtonPressed(MouseButton.Left) && _ranura != null && _enfriamiento <= 0f && !Recargando)
 			Disparar();
 	}
 
@@ -238,14 +328,19 @@ public partial class Jugador : CharacterBody3D
 
 	private void Disparar()
 	{
-		_enfriamiento = 1f / Cadencia;
+		var arma = _ranura.Arma;
+		_enfriamiento += 1f / arma.Cadencia;
 		_arbol.Set("parameters/disparo/request", (int)AnimationNodeOneShot.OneShotRequest.Fire);
-		if (_boca == null) return;
-		_tiempoFogonazo = DuracionFogonazo;
+		// En las armas rápidas el fogonazo parpadea en vez de quedarse fijo.
+		_tiempoFogonazo = Math.Min(DuracionFogonazo, 0.6f / arma.Cadencia);
 		_fogonazo.Visible = true;
 		_fogonazo.Rotation = new Vector3(0f, 0f, GD.Randf() * Mathf.Tau);
-		// Aún no hay proyectiles ni daño: otros sistemas pueden escuchar esta señal.
+		// El daño lo aplica DisparoArma al escuchar esta señal.
 		EmitSignal(SignalName.Disparo, _boca.GlobalPosition, _modelo.GlobalBasis.Z.Normalized());
+		if (arma.Cargador <= 0) return;
+		_ranura.Balas--;
+		if (_ranura.Balas <= 0) Recargar();
+		else EmitSignal(SignalName.ArmaCambiada);
 	}
 
 	public override void _PhysicsProcess(double delta)

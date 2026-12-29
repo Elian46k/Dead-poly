@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="Arma" format=3]
+
+[ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/mp5.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+Nombre = "MP5"
+Modelo = ExtResource("2")
+Boca = Vector3(0, 0.179, 0.796)
+ApoyoIzquierdo = Vector3(0.13, 0.08, 0.48)
+ColorBrillo = Color(0.3, 0.75, 1, 1)
+Cadencia = 10.0
+Danio = 30
+Imprecision = 2.0
+Alcance = 14.0
+Empuje = 0.5
+Cargador = 30
+TiempoRecarga = 1.6
