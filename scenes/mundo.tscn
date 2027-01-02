@@ -22,6 +22,12 @@
 [ext_resource type="Resource" uid="uid://bmix3bjdtdliq" path="res://assets/armas/gatling.tres" id="19_gatli"]
 [ext_resource type="Resource" uid="uid://cm0b8hfh5ehhj" path="res://assets/armas/aa12.tres" id="20_aa12"]
 [ext_resource type="Resource" uid="uid://bn12a1twd4cxm" path="res://assets/armas/mp5.tres" id="21_mp5"]
+[ext_resource type="Script" uid="uid://bnyspyyej6wcu" path="res://scripts/TipoZombi.cs" id="22_tipo"]
+[ext_resource type="PackedScene" path="res://scenes/zombi_corredor.tscn" id="23_corr"]
+[ext_resource type="PackedScene" path="res://scenes/zombi_bruto.tscn" id="24_brut"]
+[ext_resource type="Curve" path="res://assets/dificultad/maximo_zombis.tres" id="25_maxz"]
+[ext_resource type="Curve" path="res://assets/dificultad/intervalo_tandas.tres" id="26_inte"]
+[ext_resource type="FontFile" uid="uid://cplhp6u8tl8ld" path="res://assets/ui/LilitaOne-Regular.ttf" id="27_font"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -47,6 +53,28 @@ ambient_light_energy = 0.55
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_jugad"]
 radius = 0.35
 height = 1.8
+
+[sub_resource type="Resource" id="tipo_hombre"]
+script = ExtResource("22_tipo")
+Escena = ExtResource("11_zomh")
+
+[sub_resource type="Resource" id="tipo_mujer"]
+script = ExtResource("22_tipo")
+Escena = ExtResource("12_zomm")
+
+[sub_resource type="Resource" id="tipo_corredor"]
+script = ExtResource("22_tipo")
+Escena = ExtResource("23_corr")
+DesdeSegundo = 30.0
+SegundosEntrada = 10.0
+Peso = 1.2
+
+[sub_resource type="Resource" id="tipo_bruto"]
+script = ExtResource("22_tipo")
+Escena = ExtResource("24_brut")
+DesdeSegundo = 60.0
+SegundosEntrada = 10.0
+Peso = 0.8
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_jaeu2"]
 size = Vector3(41.96216, 6, 1)
@@ -274,10 +302,12 @@ Jugador = NodePath("../Jugador")
 
 [node name="Zombis" type="Node3D" parent="." unique_id=397323208 node_paths=PackedStringArray("Jugador", "Paisaje", "Naturaleza")]
 script = ExtResource("10_gesto")
-Tipos = Array[PackedScene]([ExtResource("11_zomh"), ExtResource("12_zomm")])
+Tipos = Array[ExtResource("22_tipo")]([SubResource("tipo_hombre"), SubResource("tipo_mujer"), SubResource("tipo_corredor"), SubResource("tipo_bruto")])
 Jugador = NodePath("../Jugador")
 Paisaje = NodePath("../Paisaje")
 Naturaleza = NodePath("../Naturaleza")
+MaximoVivos = ExtResource("25_maxz")
+IntervaloTandas = ExtResource("26_inte")
 
 [node name="Armas" type="Node3D" parent="." unique_id=566629259 node_paths=PackedStringArray("Jugador", "Paisaje", "Naturaleza")]
 script = ExtResource("15_armas")
@@ -290,6 +320,7 @@ Naturaleza = NodePath("../Naturaleza")
 script = ExtResource("16_parti")
 Jugador = NodePath("../Jugador")
 Zombis = NodePath("../Zombis")
+FuenteCuenta = ExtResource("27_font")
 
 [node name="Hud" type="CanvasLayer" parent="." unique_id=1782464110 node_paths=PackedStringArray("Jugador")]
 script = ExtResource("8_barra")

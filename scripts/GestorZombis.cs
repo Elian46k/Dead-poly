@@ -1,25 +1,35 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
 namespace DeadPoly;
 
-/// <summary>Hace aparecer zombis en tandas fuera de la vista y los reutiliza (pooling).</summary>
+/// <summary>
+/// Hace aparecer zombis en tandas fuera de la vista y los reutiliza (pooling). La dificultad sigue
+/// las curvas según los segundos jugados, que le va diciendo Partida.
+/// </summary>
 [GlobalClass]
 public partial class GestorZombis : Node3D
 {
 	[Signal] public delegate void EliminadosCambiadoEventHandler(int eliminados);
 
-	[Export] public Godot.Collections.Array<PackedScene> Tipos { get; set; } = new();
+	[Export] public Godot.Collections.Array<TipoZombi> Tipos { get; set; } = new();
 	[Export] public Jugador Jugador { get; set; }
 	[Export] public IslaPaisaje Paisaje { get; set; }
 	[Export] public Naturaleza Naturaleza { get; set; }
 
+	[ExportGroup("Dificultad (x = segundos jugados)")]
+	/// <summary>Zombis vivos como mucho en cada momento.</summary>
+	[Export] public Curve MaximoVivos { get; set; }
+	/// <summary>Segundos entre dos tandas.</summary>
+	[Export] public Curve IntervaloTandas { get; set; }
+
 	[ExportGroup("Tandas")]
-	/// <summary>Zombis en escena a la vez, contando los cadáveres que aún no se han retirado.</summary>
-	[Export(PropertyHint.Range, "0,200,1")] public int MaximoSimultaneos { get; set; } = 30;
-	[Export] public int TamanoTanda { get; set; } = 6;
-	[Export] public float PrimeraTanda { get; set; } = 2f;
-	[Export] public float IntervaloTanda { get; set; } = 5f;
+	[Export(PropertyHint.Range, "1,20,1")] public int TamanoTanda { get; set; } = 5;
+	/// <summary>Segundos desde que se activa hasta la primera tanda.</summary>
+	[Export] public float PrimeraTanda { get; set; } = 1f;
+	/// <summary>Tope en escena contando los cadáveres; es también el tamaño del pool.</summary>
+	[Export(PropertyHint.Range, "0,200,1")] public int MaximoSimultaneos { get; set; } = 65;
 
 	[ExportGroup("Aparición")]
 	[Export] public float DistanciaMinima { get; set; } = 10f;
@@ -34,26 +44,43 @@ public partial class GestorZombis : Node3D
 	public IReadOnlyList<Zombi> Activos => _activos;
 	public int Creados { get; private set; }
 	public int Eliminados { get; private set; }
+	/// <summary>Mientras sea falso no aparece ninguno (cuenta atrás).</summary>
+	public bool Activo { get; set; } = true;
+	/// <summary>Segundos jugados, para leer las curvas.</summary>
+	public float Tiempo { get; set; }
+	public int Vivos
+	{
+		get
+		{
+			int n = 0;
+			foreach (var z in _activos)
+				if (z.Vivo) n++;
+			return n;
+		}
+	}
+	public int MaximoActual => MaximoVivos != null ? Mathf.RoundToInt(MaximoVivos.Sample(Tiempo)) : 15;
 
 	private readonly List<Zombi> _activos = new();
 	private readonly List<Stack<Zombi>> _pool = new();
 	private readonly Dictionary<Zombi, int> _tipoDe = new();
 	private float _reloj, _revision;
-	private int _turno;
 
 	public override void _Ready()
 	{
 		_reloj = PrimeraTanda;
 		for (int i = 0; i < Tipos.Count; i++) _pool.Add(new Stack<Zombi>());
 		if (Tipos.Count == 0) return;
-		// Se crean todos al principio para que no haya tirones durante la partida.
-		for (int i = 0; i < MaximoSimultaneos; i++)
-			_pool[i % Tipos.Count].Push(Crear(i % Tipos.Count));
+		// Se crean todos al principio para que no haya tirones, repartidos como al final de la partida.
+		float final = IntervaloTandas?.MaxDomain ?? 120f, total = 0f;
+		foreach (var t in Tipos) total += t.PesoEn(final);
+		for (int i = 0; i < Tipos.Count; i++)
+			for (int n = Mathf.CeilToInt(MaximoSimultaneos * Tipos[i].PesoEn(final) / Math.Max(total, 0.01f)); n > 0; n--)
+				_pool[i].Push(Crear(i));
 	}
 
 	private Zombi Crear(int tipo)
 	{
-		var zombi = Tipos[tipo].Instantiate<Zombi>();
+		var zombi = Tipos[tipo].Escena.Instantiate<Zombi>();
 		zombi.Name = $"Zombi{Creados++}";
 		zombi.Objetivo = Jugador;
 		zombi.Paisaje = Paisaje;
@@ -83,23 +110,36 @@ public partial class GestorZombis : Node3D
 			_revision = 1f;
 			Reciclar();
 		}
-		if (Jugador.EstaMuerto) return;
+		if (!Activo || Jugador.EstaMuerto) return;
 		_reloj -= (float)delta;
 		if (_reloj > 0f) return;
-		_reloj = IntervaloTanda;
-		for (int i = 0; i < TamanoTanda && _activos.Count < MaximoSimultaneos; i++)
+		_reloj = IntervaloTandas?.Sample(Tiempo) ?? 5f;
+		int hueco = Math.Min(MaximoActual - Vivos, MaximoSimultaneos - _activos.Count);
+		for (int i = Math.Min(TamanoTanda, hueco); i > 0; i--)
 			Aparecer();
 	}
 
 	private void Aparecer()
 	{
 		if (BuscarSitio() is not { } sitio) return;
-		int tipo = _turno++ % Tipos.Count; // alterna hombres y mujeres
-		// Si no queda libre de ese tipo se usa otro antes que crear uno nuevo.
-		for (int i = 0; i < Tipos.Count && _pool[tipo].Count == 0; i++) tipo = (tipo + 1) % Tipos.Count;
+		int tipo = ElegirTipo();
+		// Si no queda libre de ese tipo se usa otro que ya pueda salir, antes que crear uno nuevo.
+		for (int i = 0, otro = tipo; i < Tipos.Count && _pool[tipo].Count == 0; i++, otro = (otro + 1) % Tipos.Count)
+			if (_pool[otro].Count > 0 && Tipos[otro].PesoEn(Tiempo) > 0f) tipo = otro;
 		var zombi = _pool[tipo].Count > 0 ? _pool[tipo].Pop() : Crear(tipo);
 		_activos.Add(zombi);
 		zombi.Activar(sitio, (float)GD.RandRange(VelocidadMinima, VelocidadMaxima));
+	}
+
+	/// <summary>Al azar, según el peso de cada tipo en este momento.</summary>
+	private int ElegirTipo()
+	{
+		float total = 0f;
+		foreach (var t in Tipos) total += t.PesoEn(Tiempo);
+		float azar = GD.Randf() * total;
+		for (int i = 0; i < Tipos.Count; i++)
+			if ((azar -= Tipos[i].PesoEn(Tiempo)) < 0f) return i;
+		return 0;
 	}
 
 	private Vector3? BuscarSitio()

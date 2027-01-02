@@ -19,11 +19,18 @@ public partial class Partida : CanvasLayer
 	/// <summary>Espera tras morir, para que se vea la caída.</summary>
 	[Export] public float EsperaMuerte { get; set; } = 1.8f;
 
+	[ExportGroup("Cuenta atrás")]
+	/// <summary>Segundos antes de que arranquen el cronómetro y los zombis (0 = sin cuenta).</summary>
+	[Export(PropertyHint.Range, "0,10,1")] public float CuentaAtras { get; set; } = 3f;
+	[Export] public Font FuenteCuenta { get; set; }
+
 	public float Restante { get; private set; }
 	public bool Terminada { get; private set; }
 
 	private static readonly Color Claro = new("fff4dc"), Rojo = new("ff5a45");
-	private Label _tiempo, _bajas;
+	private Label _tiempo, _bajas, _cuenta;
+	private float _falta;
+	private Tween _latido;
 
 	public override void _Ready()
 	{
@@ -38,6 +45,53 @@ public partial class Partida : CanvasLayer
 		Zombis.EliminadosCambiado += MostrarBajas;
 		MostrarBajas(Zombis.Eliminados);
 		MostrarTiempo();
+		// Al reiniciar se recarga la escena, así que la cuenta atrás vuelve a salir.
+		PrepararCuenta();
+	}
+
+	private void PrepararCuenta()
+	{
+		_falta = CuentaAtras;
+		if (_falta <= 0f) return;
+		Zombis.Activo = false;
+		_cuenta = new Label
+		{
+			Name = "Cuenta", HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore,
+		};
+		Estilo(_cuenta, 240, new Color("ffd257"));
+		if (FuenteCuenta != null) _cuenta.AddThemeFontOverride("font", FuenteCuenta);
+		AddChild(_cuenta);
+		_cuenta.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		Latir(Mathf.CeilToInt(_falta).ToString());
+	}
+
+	private void Latir(string texto)
+	{
+		if (_cuenta.Text == texto) return;
+		_cuenta.Text = texto;
+		_cuenta.PivotOffset = GetViewport().GetVisibleRect().Size / 2f;
+		_cuenta.Scale = Vector2.One * 1.5f;
+		_latido?.Kill();
+		_latido = CreateTween();
+		_latido.TweenProperty(_cuenta, "scale", Vector2.One, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+	}
+
+	private void Contar(float dt)
+	{
+		// El primer fotograma tras cargar la escena puede venir muy largo.
+		_falta -= Math.Min(dt, 0.1f);
+		if (_falta > 0f)
+		{
+			Latir(Mathf.CeilToInt(_falta).ToString());
+			return;
+		}
+		Zombis.Activo = true;
+		Latir("¡YA!");
+		var salida = CreateTween();
+		salida.TweenInterval(0.6);
+		salida.TweenProperty(_cuenta, "modulate:a", 0f, 0.3);
+		salida.TweenCallback(Callable.From(_cuenta.QueueFree));
 	}
 
 	/// <summary>Etiqueta alineada al borde derecho de la pantalla.</summary>
@@ -63,7 +117,13 @@ public partial class Partida : CanvasLayer
 	public override void _Process(double delta)
 	{
 		if (Terminada || Jugador.EstaMuerto) return;
+		if (_falta > 0f)
+		{
+			Contar((float)delta);
+			return;
+		}
 		Restante = Math.Max(Restante - (float)delta, 0f);
+		Zombis.Tiempo = Duracion - Restante;
 		MostrarTiempo();
 		if (Restante <= 0f) Terminar("¡Se acabó el tiempo!");
 	}

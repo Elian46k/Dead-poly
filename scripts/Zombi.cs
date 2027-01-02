@@ -20,6 +20,12 @@ public partial class Zombi : CharacterBody3D
 	[Export] public float Velocidad { get; set; } = 1.5f;
 	[Export] public float DistanciaParada { get; set; } = 0.9f;
 
+	[ExportGroup("Variante")]
+	/// <summary>Multiplica la velocidad que se le da al aparecer.</summary>
+	[Export] public float FactorVelocidad { get; set; } = 1f;
+	/// <summary>Color que multiplica las texturas, para distinguir las variantes.</summary>
+	[Export] public Color Tinte { get; set; } = Colors.White;
+
 	[ExportGroup("Combate")]
 	[Export] public int VidaMaxima { get; set; } = 100;
 	[Export] public int Danio { get; set; } = 10;
@@ -48,6 +54,9 @@ public partial class Zombi : CharacterBody3D
 	public int Vida { get; private set; }
 	public bool Vivo => Vida > 0;
 
+	// Un material teñido por original y color, compartido por todos los zombis de la variante.
+	private static readonly Dictionary<(ulong, Color), Material> Tenidos = new();
+
 	private Node3D _modelo;
 	private AnimationPlayer _animador;
 	private CollisionShape3D _forma;
@@ -66,13 +75,34 @@ public partial class Zombi : CharacterBody3D
 		MotionMode = MotionModeEnum.Floating;
 		// Que resbale también al chocar de frente con un tronco.
 		WallMinSlideAngle = 0f;
+		if (Tinte != Colors.White) Tenir();
+	}
+
+	private void Tenir()
+	{
+		foreach (var nodo in _modelo.FindChildren("*", "MeshInstance3D", true, false))
+		{
+			var malla = (MeshInstance3D)nodo;
+			for (int i = 0; i < malla.Mesh.GetSurfaceCount(); i++)
+			{
+				if (malla.Mesh.SurfaceGetMaterial(i) is not BaseMaterial3D original) continue;
+				var clave = (original.GetInstanceId(), Tinte);
+				if (!Tenidos.TryGetValue(clave, out var material))
+				{
+					var copia = (BaseMaterial3D)original.Duplicate();
+					copia.AlbedoColor *= Tinte;
+					Tenidos[clave] = material = copia;
+				}
+				malla.SetSurfaceOverrideMaterial(i, material);
+			}
+		}
 	}
 
 	/// <summary>Lo saca del pool en la posición dada (a ras de suelo).</summary>
 	public void Activar(Vector3 posicion, float velocidad)
 	{
 		Vida = VidaMaxima;
-		Velocidad = velocidad;
+		Velocidad = velocidad * FactorVelocidad;
 		_suelo = posicion.Y;
 		Position = posicion;
 		Velocity = _empuje = Vector3.Zero;
@@ -233,8 +263,8 @@ public partial class Zombi : CharacterBody3D
 		float rapidez = new Vector2(real.X, real.Z).Length();
 		string nombre = rapidez > 0.15f ? "Walk_Zombie" : "Idle_Zombie";
 		if (_animador.CurrentAnimation != nombre) _animador.Play(nombre, 0.2);
-		// La animación avanza más o menos 1 m/s a velocidad normal.
-		_animador.SpeedScale = nombre == "Walk_Zombie" ? Math.Clamp(rapidez, 0.6f, 2.2f) : 1f;
+		// La animación avanza más o menos 1 m/s a velocidad normal (más cuanto mayor es el zombi).
+		_animador.SpeedScale = nombre == "Walk_Zombie" ? Math.Clamp(rapidez * 0.57f / _modelo.Scale.Y, 0.6f, 3f) : 1f;
 	}
 
 	private void Hundirse(float dt)

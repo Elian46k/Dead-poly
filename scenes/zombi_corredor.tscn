@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/zombi_mujer.tscn" id="1"]
+
+[node name="ZombiCorredor" instance=ExtResource("1")]
+VidaMaxima = 60
+Danio = 7
+FactorVelocidad = 1.7
+Tinte = Color(1.5, 0.65, 0.55, 1)

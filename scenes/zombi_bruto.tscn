@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/zombi_hombre.tscn" id="1"]
+
+[sub_resource type="CapsuleShape3D" id="forma_bruto"]
+radius = 0.52
+height = 2.2
+
+[node name="ZombiBruto" instance=ExtResource("1")]
+VidaMaxima = 280
+Danio = 20
+RangoAtaque = 1.35
+DistanciaParada = 1.05
+RadioSeparacion = 1.7
+FactorVelocidad = 0.7
+Tinte = Color(0.6, 0.75, 1.15, 1)
+
+[node name="Forma" parent="." index="0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("forma_bruto")
+
+[node name="Modelo" parent="." index="1"]
+transform = Transform3D(0.753, 0, 0, 0, 0.753, 0, 0, 0, 0.753, 0, 0.01, 0)
