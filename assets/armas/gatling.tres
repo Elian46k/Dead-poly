@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" uid="uid://dv8labmcy1sh3" path="res://scripts/Arma.cs" id="1"]
 [ext_resource type="PackedScene" uid="uid://cd77skueapvxw" path="res://assets/models/gatling.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/disparo_gatling.wav" id="90_disp"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/recarga_gatling.wav" id="91_rec"]
 
 [resource]
 script = ExtResource("1")
@@ -17,3 +19,5 @@ Alcance = 14.0
 Empuje = 0.3
 Cargador = 200
 TiempoRecarga = 2.45
+SonidoDisparo = ExtResource("90_disp")
+SonidoRecarga = ExtResource("91_rec")

@@ -21,9 +21,9 @@ public partial class GestorBarriles : Node3D
 	[ExportGroup("Cantidad")]
 	/// <summary>Segundos jugados a los que aparecen los primeros (30 = cronómetro en 1:30).</summary>
 	[Export(PropertyHint.Range, "0,600,1")] public float SegundoInicio { get; set; } = 30f;
-	[Export(PropertyHint.Range, "0,20,1")] public int AlEmpezar { get; set; } = 4;
-	[Export(PropertyHint.Range, "1,60,0.5")] public float Intervalo { get; set; } = 5f;
-	[Export(PropertyHint.Range, "0,30,1")] public int MaximoEnMapa { get; set; } = 8;
+	[Export(PropertyHint.Range, "0,20,1")] public int AlEmpezar { get; set; } = 1;
+	[Export(PropertyHint.Range, "1,120,0.5")] public float Intervalo { get; set; } = 20f;
+	[Export(PropertyHint.Range, "0,30,1")] public int MaximoEnMapa { get; set; } = 5;
 	/// <summary>Barriles como mucho dentro de "RadioCerca".</summary>
 	[Export(PropertyHint.Range, "0,10,1")] public int MaximoCerca { get; set; } = 3;
 
@@ -32,7 +32,7 @@ public partial class GestorBarriles : Node3D
 	[Export] public float RadioCerca { get; set; } = 13f;
 	/// <summary>Los lejanos caen hasta aquí; uno que quede más atrás puede reemplazarse.</summary>
 	[Export] public float DistanciaMaxima { get; set; } = 32f;
-	[Export] public float SeparacionBarriles { get; set; } = 6f;
+	[Export(PropertyHint.Range, "0,60,0.5")] public float SeparacionBarriles { get; set; } = 25f;
 	[Export] public float SeparacionArmas { get; set; } = 4f;
 
 	private readonly List<BarrilTnt> _barriles = new();
@@ -50,11 +50,11 @@ public partial class GestorBarriles : Node3D
 			return;
 		}
 		if ((_reloj -= (float)delta) > 0f) return;
-		_reloj = Intervalo;
-		Aparecer();
+		// Si no hubo hueco se reintenta enseguida, sin perder el turno.
+		_reloj = Aparecer() ? Intervalo : 1f;
 	}
 
-	private void Aparecer()
+	private bool Aparecer()
 	{
 		_barriles.RemoveAll(b => !IsInstanceValid(b) || b.IsQueuedForDeletion());
 		var centro = Jugador.GlobalPosition;
@@ -62,7 +62,7 @@ public partial class GestorBarriles : Node3D
 		{
 			// Lleno: solo se mueve uno que haya quedado muy atrás.
 			var lejano = _barriles.Find(b => b.Position.DistanceTo(centro) > DistanciaMaxima && !b.Prendido);
-			if (lejano == null) return;
+			if (lejano == null) return true;
 			_barriles.Remove(lejano);
 			lejano.QueueFree();
 		}
@@ -70,7 +70,7 @@ public partial class GestorBarriles : Node3D
 		// Alterna cerca y lejos, sin pasarse de los que caben cerca.
 		bool cerca = _tocaCerca && _barriles.FindAll(b => b.Position.DistanceTo(centro) <= RadioCerca).Count < MaximoCerca;
 		_tocaCerca = !_tocaCerca;
-		if (BuscarSitio(cerca ? DistanciaMinima : RadioCerca, cerca ? RadioCerca : DistanciaMaxima) is not { } sitio) return;
+		if (BuscarSitio(cerca ? DistanciaMinima : RadioCerca, cerca ? RadioCerca : DistanciaMaxima) is not { } sitio) return false;
 
 		var barril = Barril.Instantiate<BarrilTnt>();
 		barril.Jugador = Jugador;
@@ -78,6 +78,7 @@ public partial class GestorBarriles : Node3D
 		barril.Position = sitio;
 		AddChild(barril, true);
 		_barriles.Add(barril);
+		return true;
 	}
 
 	private Vector3? BuscarSitio(float desde, float hasta)
@@ -87,14 +88,25 @@ public partial class GestorBarriles : Node3D
 		var ocupacion = new int[6];
 		foreach (var b in _barriles)
 			ocupacion[Sector(b.Position - centro)]++;
-		for (int intento = 0; intento < 300; intento++)
+		var limites = Paisaje.Limites;
+		for (int intento = 0; intento < 1500; intento++)
 		{
-			float angulo = GD.Randf() * Mathf.Tau;
-			float radio = MathF.Sqrt((float)GD.RandRange(desde * desde, hasta * hasta));
-			var d = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * radio;
-			int sector = Sector(d);
-			if (intento < 150 && Array.Exists(ocupacion, n => n < ocupacion[sector])) continue;
-			var p = centro + d;
+			Vector3 p;
+			if (intento < 300)
+			{
+				float angulo = GD.Randf() * Mathf.Tau;
+				float radio = MathF.Sqrt((float)GD.RandRange(desde * desde, hasta * hasta));
+				var d = new Vector3(Mathf.Cos(angulo), 0f, Mathf.Sin(angulo)) * radio;
+				int sector = Sector(d);
+				if (intento < 150 && Array.Exists(ocupacion, n => n < ocupacion[sector])) continue;
+				p = centro + d;
+			}
+			else
+			{
+				// Con tanta separación puede no caber en esa franja: vale cualquier punto de la isla.
+				p = new Vector3(limites.Position.X + GD.Randf() * limites.Size.X, 0f, limites.Position.Y + GD.Randf() * limites.Size.Y);
+				if (p.DistanceTo(centro with { Y = 0f }) < DistanciaMinima) continue;
+			}
 			p.Y = Paisaje.AlturaSuelo;
 			if (Paisaje.DistanciaAlBorde(p.X, p.Z) < 3f || Naturaleza.Ocupado(new Vector2(p.X, p.Z), 1f)) continue;
 			if (Cerca(ArmaSuelo.Grupo, p, SeparacionArmas) || Cerca(BarrilTnt.Grupo, p, SeparacionBarriles)) continue;

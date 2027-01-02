@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/escopeta.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/disparo_escopeta.wav" id="90_disp"]
 
 [resource]
 script = ExtResource("1")
@@ -13,3 +14,4 @@ Danio = 14
 Perdigones = 8
 Apertura = 22.0
 Alcance = 9.0
+SonidoDisparo = ExtResource("90_disp")

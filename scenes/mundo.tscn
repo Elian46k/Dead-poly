@@ -30,6 +30,7 @@
 [ext_resource type="FontFile" uid="uid://cplhp6u8tl8ld" path="res://assets/ui/LilitaOne-Regular.ttf" id="27_font"]
 [ext_resource type="Script" uid="uid://d0x7mvynjklci" path="res://scripts/GestorBarriles.cs" id="28_barr"]
 [ext_resource type="PackedScene" path="res://scenes/barril_tnt.tscn" id="29_tnt"]
+[ext_resource type="Script" path="res://scripts/GestorSonido.cs" id="30_son"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -589,3 +590,7 @@ shape = SubResource("BoxShape3D_8rp1p")
 [node name="Tramo59" type="CollisionShape3D" parent="BordeIsla" unique_id=2115938644]
 transform = Transform3D(0.9951847, 0, 0.09801736, 0, 1, 0, -0.09801736, 0, 0.9951847, 19.25751, 3, 196.26488)
 shape = SubResource("BoxShape3D_vv08i")
+
+[node name="Sonido" type="Node" parent="." node_paths=PackedStringArray("Jugador")]
+script = ExtResource("30_son")
+Jugador = NodePath("../Jugador")

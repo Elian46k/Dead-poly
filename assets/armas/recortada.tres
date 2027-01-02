@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/recortada.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/disparo_recortada.wav" id="90_disp"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/recarga_recortada.wav" id="91_rec"]
 
 [resource]
 script = ExtResource("1")
@@ -19,3 +21,5 @@ Alcance = 8.0
 Empuje = 1.8
 Cargador = 2
 TiempoRecarga = 0.91
+SonidoDisparo = ExtResource("90_disp")
+SonidoRecarga = ExtResource("91_rec")

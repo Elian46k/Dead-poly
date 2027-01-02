@@ -30,7 +30,6 @@ public partial class BarrilTnt : StaticBody3D
 
 	[ExportGroup("Efectos")]
 	[Export] public AudioStream Sonido { get; set; }
-	[Export] public Font Fuente { get; set; }
 	/// <summary>Metros que tiembla la cámara.</summary>
 	[Export(PropertyHint.Range, "0,1,0.01")] public float Sacudida { get; set; } = 0.18f;
 
@@ -99,7 +98,7 @@ public partial class BarrilTnt : StaticBody3D
 		var centro = GlobalPosition;
 		float lejos = Jugador != null ? Plana(Jugador.GlobalPosition - centro).Length() : 0f;
 
-		Explosion.Estallar(GetParent(), centro, Radio, Fuente, Sonido, -Math.Clamp(lejos - 6f, 0f, 30f) * 0.7f);
+		Explosion.Estallar(GetParent(), centro, Radio, Sonido, -Math.Clamp(lejos - 6f, 0f, 30f) * 0.7f);
 		(GetViewport().GetCamera3D() as CamaraIso)?.Sacudir(Sacudida * Math.Clamp(1.4f - lejos / 20f, 0f, 1f), 0.35f);
 
 		if (Zombis != null)

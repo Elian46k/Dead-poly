@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/desert_eagle.glb" id="2"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/disparo_desert_eagle.wav" id="90_disp"]
+[ext_resource type="AudioStream" path="res://assets/sonidos/recarga_desert_eagle.wav" id="91_rec"]
 
 [resource]
 script = ExtResource("1")
@@ -17,3 +19,5 @@ Alcance = 16.0
 Empuje = 1.6
 Cargador = 7
 TiempoRecarga = 0.98
+SonidoDisparo = ExtResource("90_disp")
+SonidoRecarga = ExtResource("91_rec")

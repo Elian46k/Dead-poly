@@ -6,7 +6,7 @@ namespace DeadPoly;
 
 /// <summary>
 /// Estallido de dibujos animados: fogonazo, humo redondo, estrellas, astillas, onda en el suelo,
-/// "¡BOOM!" y sonido. También sirve la polvareda pequeña con la que aparecen las cosas.
+/// y sonido. También sirve la polvareda pequeña con la que aparecen las cosas.
 /// Se anima solo y se borra al terminar.
 /// </summary>
 public partial class Explosion : Node3D
@@ -31,7 +31,6 @@ public partial class Explosion : Node3D
 	private float _reloj, _duracion;
 	private OmniLight3D _luz;
 	private Node3D _onda;
-	private Label3D _texto;
 	private float _radio;
 
 	private static StandardMaterial3D Liso(Color color, bool cartel = false) => new()
@@ -60,7 +59,7 @@ public partial class Explosion : Node3D
 		return malla;
 	}
 
-	public static void Estallar(Node padre, Vector3 sitio, float radio, Font fuente, AudioStream sonido, float volumen)
+	public static void Estallar(Node padre, Vector3 sitio, float radio, AudioStream sonido, float volumen)
 	{
 		var e = new Explosion { Name = "Explosion", _duracion = 1.4f, _radio = radio };
 		padre.AddChild(e);
@@ -90,17 +89,8 @@ public partial class Explosion : Node3D
 		e.AddChild(e._onda);
 		e._luz = new OmniLight3D { LightColor = new Color("ffb347"), OmniRange = radio * 1.8f, Position = centro };
 		e.AddChild(e._luz);
-		e._texto = new Label3D
-		{
-			Text = "¡BOOM!", Font = fuente, FontSize = 160, OutlineSize = 48, PixelSize = 0.007f,
-			Modulate = new Color("ffd23f"), OutlineModulate = new Color("7a2313"),
-			Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, NoDepthTest = true, RenderPriority = 10,
-			OutlineRenderPriority = 9, Position = Vector3.Up * 2.1f, Scale = Vector3.One * 0.01f,
-		};
-		e.AddChild(e._texto);
-
 		if (sonido == null) return;
-		var altavoz = new AudioStreamPlayer { Stream = sonido, VolumeDb = volumen, PitchScale = (float)GD.RandRange(0.9, 1.1) };
+		var altavoz = new AudioStreamPlayer { Stream = sonido, Bus = GestorSonido.BusExplosiones, VolumeDb = volumen, PitchScale = (float)GD.RandRange(0.9, 1.1) };
 		e.AddChild(altavoz);
 		altavoz.Play();
 	}
@@ -176,15 +166,6 @@ public partial class Explosion : Node3D
 			float ancho = _radio * (1f - (1f - avance) * (1f - avance));
 			_onda.Scale = new Vector3(Math.Max(ancho, 0.01f), 1f, Math.Max(ancho, 0.01f));
 			_onda.Visible = _reloj < 0.35f;
-		}
-		if (_texto != null)
-		{
-			// Salta con rebote, se queda un momento y encoge.
-			float entra = Math.Min(_reloj / 0.22f, 1f), sale = Math.Clamp((_reloj - 0.8f) / 0.25f, 0f, 1f);
-			float rebote = 1f + 2.7f * MathF.Pow(entra - 1f, 3f) + 1.7f * MathF.Pow(entra - 1f, 2f);
-			_texto.Scale = Vector3.One * Math.Max(rebote * (1f - sale), 0.01f);
-			_texto.Position = Vector3.Up * (2.1f + _reloj * 0.4f);
-			_texto.Visible = sale < 1f;
 		}
 		if (_reloj >= _duracion) QueueFree();
 	}
