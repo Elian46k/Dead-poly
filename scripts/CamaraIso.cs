@@ -44,6 +44,8 @@ public partial class CamaraIso : Camera3D
 		Projection = ProjectionType.Orthogonal;
 		KeepAspect = KeepAspectEnum.Height;
 		Near = 0.05f;
+		// La cámara se coloca cada fotograma: interpolarla además la haría temblar.
+		PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
 		Size = Alto;
 		if (Objetivo != null) _foco = Objetivo.GlobalPosition + Vector3.Up * AlturaFoco;
 		Colocar();

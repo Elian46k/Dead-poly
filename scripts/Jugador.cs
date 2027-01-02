@@ -27,17 +27,23 @@ public partial class Jugador : CharacterBody3D
 
 	[ExportGroup("Animación de las piernas")]
 	/// <summary>
-	/// Metros por segundo que avanzan los pies a ritmo 1. El ritmo sale de la velocidad real dividida
-	/// por esto: si los pies patinan hacia delante, bájalo; si corren en el sitio, súbelo.
+	/// Metros que avanza cada ciclo de piernas (dos pasos); salen de art/construir.py. Si los pies
+	/// patinan hacia delante, bájalos; si corren en el sitio, súbelos.
 	/// </summary>
-	[Export(PropertyHint.Range, "0.5,6,0.05")] public float ZancadaCaminar { get; set; } = 1.15f;
-	[Export(PropertyHint.Range, "0.5,8,0.05")] public float ZancadaCorrer { get; set; } = 3f;
+	[Export(PropertyHint.Range, "0.3,5,0.001")] public float ZancadaCaminar { get; set; } = 1.096f;
+	[Export(PropertyHint.Range, "0.3,6,0.001")] public float ZancadaCorrer { get; set; } = 1.941f;
+	[Export(PropertyHint.Range, "0.3,5,0.001")] public float ZancadaLado { get; set; } = 1.142f;
+	[Export(PropertyHint.Range, "0.3,6,0.001")] public float ZancadaCorrerLado { get; set; } = 1.705f;
+	/// <summary>Rapidez con la que se funden reposo, caminar y correr, y giran las piernas.</summary>
+	[Export(PropertyHint.Range, "4,40,1")] public float SuavidadAnimacion { get; set; } = 14f;
+	/// <summary>Grados que se echa atrás el tronco al disparar.</summary>
+	[Export(PropertyHint.Range, "0,20,0.5")] public float Retroceso { get; set; } = 7f;
 
 	[ExportGroup("Arma")]
 	[Export] public Arma ArmaInicial { get; set; }
 	[Export] public string HuesoMano { get; set; } = "Fist.R";
 	/// <summary>Empuñadura en la pose de apuntado, en unidades del modelo (ver art/construir.py).</summary>
-	[Export] public Vector3 Agarre { get; set; } = new(-0.208f, 1.485f, 0.393f);
+	[Export] public Vector3 Agarre { get; set; } = new(-0.209f, 1.497f, 0.313f);
 	[Export] public float DuracionFogonazo { get; set; } = 0.07f;
 
 	[ExportGroup("Vida")]
@@ -52,11 +58,8 @@ public partial class Jugador : CharacterBody3D
 	public int Balas => _ranura?.Balas ?? 0;
 	public bool Recargando => _recarga > 0f;
 
-	private static readonly string[] HuesosSuperiores =
-	{
-		"Abdomen", "Torso", "Neck", "Head", "Shoulder.L", "UpperArm.L", "LowerArm.L", "Fist.L",
-		"Shoulder.R", "UpperArm.R", "LowerArm.R", "Fist.R",
-	};
+	// Impulso del retroceso, a 24 puntos por segundo.
+	private static readonly float[] CurvaTiro = { 0.8f, 1f, 0.75f, 0.5f, 0.3f, 0.15f, 0.05f, 0f };
 
 	private sealed class Ranura
 	{
@@ -79,7 +82,13 @@ public partial class Jugador : CharacterBody3D
 	private Node3D _fogonazo;
 	private float _enfriamiento, _tiempoFogonazo;
 	private float _alturaArma = 0.85f;
-	private string _estado = "quieto";
+	private PosturaSoldado _postura;
+	private float _mezclaMover, _mezclaCorrer, _mezclaLado, _giroPiernas;
+	private float _desdeTiro = 10f;
+	private int _marcha; // 0 al frente, 1 atrás, 2 izquierda, 3 derecha
+	// Rumbo de cada marcha respecto a donde se apunta, y si su ciclo va al derecho o al revés.
+	private static readonly float[] RumboMarcha = { 0f, Mathf.Pi, Mathf.Pi / 2f, -Mathf.Pi / 2f };
+	private static readonly float[] SentidoMarcha = { 1f, -1f, 1f, -1f };
 
 	public override void _Ready()
 	{
@@ -87,10 +96,12 @@ public partial class Jugador : CharacterBody3D
 		// Que resbale en troncos y rocas aunque se les entre de frente.
 		WallMinSlideAngle = 0f;
 		_modelo = GetNode<Node3D>("Modelo");
+		// Se gira cada fotograma: la interpolación de física solo debe tocar la posición del cuerpo.
+		_modelo.PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off;
 		var animador = (AnimationPlayer)_modelo.FindChild("AnimationPlayer", true, false);
 		var esqueleto = (Skeleton3D)_modelo.FindChild("Skeleton3D", true, false);
 
-		foreach (var nombre in new[] { "Idle_Gun", "Walk_Gun", "Run_Gun" })
+		foreach (var nombre in new[] { "Idle_Gun", "Walk_Gun", "Run_Gun", "WalkSide_Gun", "RunSide_Gun" })
 			animador.GetAnimation(nombre).LoopMode = Animation.LoopModeEnum.Linear;
 
 		PrepararMano(animador, esqueleto);
@@ -120,6 +131,9 @@ public partial class Jugador : CharacterBody3D
 		_boca.AddChild(_fogonazo);
 		_mano.AddChild(_boca);
 		animador.Stop();
+		// Va antes que el IK del brazo, para que este use la postura ya retocada.
+		_postura = new PosturaSoldado { Name = "Postura", Modelo = _modelo };
+		esqueleto.AddChild(_postura);
 		CrearApoyo(esqueleto);
 	}
 
@@ -183,46 +197,42 @@ public partial class Jugador : CharacterBody3D
 		EmitSignal(SignalName.ArmaCambiada);
 	}
 
-	/// <summary>Estado (quieto/caminar/correr) -> ritmo -> disparo (solo tronco) -> muerte.</summary>
+	/// <summary>
+	/// (andar ↔ correr) x (al frente ↔ de lado), en fase -> ritmo según la velocidad real ->
+	/// mezcla con el reposo -> muerte.
+	/// </summary>
 	private void CrearArbol(AnimationPlayer animador)
 	{
 		var arbol = new AnimationNodeBlendTree();
 		static AnimationNodeAnimation Anim(string nombre) => new() { Animation = nombre };
 
-		var estado = new AnimationNodeTransition { XfadeTime = 0.1f };
 		var vida = new AnimationNodeTransition { XfadeTime = 0.15f };
-		string[] estados = { "quieto", "caminar", "correr" };
-		string[] animaciones = { "Idle_Gun", "Walk_Gun", "Run_Gun" };
-		arbol.AddNode("estado", estado);
-		for (int i = 0; i < estados.Length; i++)
-		{
-			estado.AddInput(estados[i]);
-			arbol.AddNode(estados[i], Anim(animaciones[i]));
-			arbol.ConnectNode("estado", i, estados[i]);
-		}
-
-		var disparo = new AnimationNodeOneShot { FadeInTime = 0.02f, FadeOutTime = 0.08f, FilterEnabled = true };
-		var tiro = animador.GetAnimation("Shoot_Gun");
-		for (int i = 0; i < tiro.GetTrackCount(); i++)
-		{
-			var ruta = tiro.TrackGetPath(i);
-			var hueso = ruta.GetConcatenatedSubNames().ToString();
-			if (Array.Exists(HuesosSuperiores, h => h == hueso || h.Replace('.', '_') == hueso))
-				disparo.SetFilterPath(ruta, true);
-		}
-
+		arbol.AddNode("reposo", Anim("Idle_Gun"));
+		arbol.AddNode("andar", Anim("Walk_Gun"));
+		arbol.AddNode("correr", Anim("Run_Gun"));
+		// "Sync": las dos zancadas avanzan a la vez aunque una no pese, y así no se desfasan.
+		arbol.AddNode("frente", new AnimationNodeBlend2 { Sync = true });
+		arbol.AddNode("andar_lado", Anim("WalkSide_Gun"));
+		arbol.AddNode("correr_lado", Anim("RunSide_Gun"));
+		arbol.AddNode("lado", new AnimationNodeBlend2 { Sync = true });
+		arbol.AddNode("zancada", new AnimationNodeBlend2 { Sync = true });
 		arbol.AddNode("ritmo", new AnimationNodeTimeScale());
-		arbol.AddNode("tiro", Anim("Shoot_Gun"));
-		arbol.AddNode("disparo", disparo);
+		arbol.AddNode("mover", new AnimationNodeBlend2 { Sync = true });
 		arbol.AddNode("muerte", Anim("Death"));
 		arbol.AddNode("vida", vida);
 		vida.AddInput("vivo");
 		vida.AddInput("muerto");
 
-		arbol.ConnectNode("ritmo", 0, "estado");
-		arbol.ConnectNode("disparo", 0, "ritmo");
-		arbol.ConnectNode("disparo", 1, "tiro");
-		arbol.ConnectNode("vida", 0, "disparo");
+		arbol.ConnectNode("frente", 0, "andar");
+		arbol.ConnectNode("frente", 1, "correr");
+		arbol.ConnectNode("lado", 0, "andar_lado");
+		arbol.ConnectNode("lado", 1, "correr_lado");
+		arbol.ConnectNode("zancada", 0, "frente");
+		arbol.ConnectNode("zancada", 1, "lado");
+		arbol.ConnectNode("ritmo", 0, "zancada");
+		arbol.ConnectNode("mover", 0, "reposo");
+		arbol.ConnectNode("mover", 1, "ritmo");
+		arbol.ConnectNode("vida", 0, "mover");
 		arbol.ConnectNode("vida", 1, "muerte");
 		arbol.ConnectNode("output", 0, "vida");
 
@@ -230,7 +240,6 @@ public partial class Jugador : CharacterBody3D
 		animador.GetParent().AddChild(_arbol);
 		_arbol.AnimPlayer = _arbol.GetPathTo(animador);
 		_arbol.Active = true;
-		_arbol.Set("parameters/estado/transition_request", "quieto");
 		_arbol.Set("parameters/vida/transition_request", "vivo");
 		_arbol.Set("parameters/ritmo/scale", 1f);
 	}
@@ -297,8 +306,7 @@ public partial class Jugador : CharacterBody3D
 
 		if (_fogonazo != null) _fogonazo.Visible = false;
 		if (_ik != null) _ik.Active = false;
-		_arbol.Set("parameters/disparo/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
-		_arbol.Set("parameters/ritmo/scale", 1f);
+		if (_postura != null) _postura.Active = false;
 		_arbol.Set("parameters/vida/transition_request", "muerto");
 		CreateTween().TweenProperty(_modelo, "position:y", _modelo.Position.Y + AlzadoMuerte, 1.2);
 		EmitSignal(SignalName.Muerto);
@@ -321,25 +329,33 @@ public partial class Jugador : CharacterBody3D
 				_ranura.Balas = _ranura.Arma.Cargador;
 				EmitSignal(SignalName.ArmaCambiada);
 			}
-			PosarRecarga();
 		}
 
 		Apuntar(dt);
+		Animar(dt);
 		if (Input.IsMouseButtonPressed(MouseButton.Left) && _ranura != null && _enfriamiento <= 0f && !Recargando)
 			Disparar();
+		PosarArma(dt);
 	}
 
 	/// <summary>
-	/// El arma baja y se ladea mientras la mano izquierda va a por el cargador. Se calcula con la
-	/// fracción de recarga hecha, así que dura siempre lo mismo que "TiempoRecarga".
+	/// Retroceso y recarga. Al recargar, el arma baja y se ladea mientras la mano izquierda va a por
+	/// el cargador; se calcula con la fracción hecha, así que dura lo mismo que "TiempoRecarga".
 	/// </summary>
-	private void PosarRecarga()
+	private void PosarArma(float dt)
 	{
+		_desdeTiro += dt;
+		float punto = _desdeTiro * 24f;
+		int i = (int)punto;
+		float golpe = i >= CurvaTiro.Length - 1 ? 0f : Mathf.Lerp(CurvaTiro[i], CurvaTiro[i + 1], punto - i);
+		if (_postura != null) _postura.Retroceso = Mathf.DegToRad(Retroceso) * golpe;
+		if (_modeloArma == null) return;
+
 		float hecho = Recargando ? 1f - _recarga / _ranura.Arma.TiempoRecarga : 1f;
 		// Entra y sale en el primer y último quinto.
 		float peso = Mathf.SmoothStep(0f, 1f, Math.Clamp(Math.Min(hecho, 1f - hecho) * 5f, 0f, 1f));
 		var ladeo = new Transform3D(Basis.FromEuler(new Vector3(0.75f, 0f, 0.6f) * peso), Vector3.Zero);
-		_modeloArma.Transform = _agarre * ladeo;
+		_modeloArma.Transform = _agarre * ladeo.TranslatedLocal(new Vector3(0f, 0f, -0.1f * golpe));
 
 		float tiron = MathF.Sin(Mathf.Pi * Math.Clamp((hecho - 0.2f) / 0.6f, 0f, 1f));
 		var cargador = _agarre * new Transform3D(Basis.Identity, new Vector3(0.12f, -0.15f - 0.35f * tiron, 0.2f));
@@ -367,7 +383,7 @@ public partial class Jugador : CharacterBody3D
 	{
 		var arma = _ranura.Arma;
 		_enfriamiento += 1f / arma.Cadencia;
-		_arbol.Set("parameters/disparo/request", (int)AnimationNodeOneShot.OneShotRequest.Fire);
+		_desdeTiro = 0f;
 		// En las armas rápidas el fogonazo parpadea en vez de quedarse fijo.
 		_tiempoFogonazo = Math.Min(DuracionFogonazo, 0.6f / arma.Cadencia);
 		_fogonazo.Visible = true;
@@ -394,8 +410,7 @@ public partial class Jugador : CharacterBody3D
 
 		float giro = GetViewport().GetCamera3D()?.GlobalRotation.Y ?? 0f;
 		var direccion = new Vector3(entrada.X, 0f, entrada.Y).Rotated(Vector3.Up, giro);
-		bool corriendo = Input.IsPhysicalKeyPressed(Key.Shift);
-		float rapidez = corriendo ? VelocidadCorrer : Velocidad;
+		float rapidez = Input.IsPhysicalKeyPressed(Key.Shift) ? VelocidadCorrer : Velocidad;
 
 		if (direccion != Vector3.Zero && ZombiDelante(direccion)) rapidez *= PasoEntreZombis;
 
@@ -404,8 +419,6 @@ public partial class Jugador : CharacterBody3D
 		v.Y = IsOnFloor() ? 0f : Velocity.Y + GetGravity().Y * (float)delta;
 		Velocity = v;
 		MoveAndSlide();
-
-		if (!EstaMuerto) Animar(direccion, corriendo);
 	}
 
 	/// <summary>
@@ -426,21 +439,52 @@ public partial class Jugador : CharacterBody3D
 		return false;
 	}
 
-	private void Animar(Vector3 direccion, bool corriendo)
+	/// <summary>
+	/// Todo sale de la velocidad real (no de las teclas): mezcla, ritmo de las piernas y hacia dónde
+	/// miran. Así no patinan al arrancar, al rozar un tronco o al moverse de lado.
+	/// </summary>
+	private void Animar(float dt)
 	{
-		bool moviendo = direccion != Vector3.Zero;
-		string estado = !moviendo ? "quieto" : corriendo ? "correr" : "caminar";
-		if (estado != _estado)
-		{
-			_estado = estado;
-			_arbol.Set("parameters/estado/transition_request", estado);
-		}
-		// Las piernas van al compás de lo que se avanza de verdad (arrancando, rozando un tronco...).
 		var real = GetRealVelocity();
-		float avance = new Vector2(real.X, real.Z).Length();
-		float ritmo = !moviendo ? 1f : Math.Clamp(avance / (corriendo ? ZancadaCorrer : ZancadaCaminar), 0.4f, 3.5f);
-		// Andando hacia atrás respecto a donde apunta, las piernas van al revés.
-		if (moviendo && direccion.Dot(_modelo.GlobalBasis.Z.Normalized()) < -0.3f) ritmo = -ritmo;
-		_arbol.Set("parameters/ritmo/scale", ritmo);
+		var plana = new Vector2(real.X, real.Z);
+		float avance = plana.Length();
+		float suave = 1f - MathF.Exp(-SuavidadAnimacion * dt);
+
+		_mezclaMover = Mathf.Lerp(_mezclaMover, Math.Clamp(avance / (Velocidad * 0.6f), 0f, 1f), suave);
+		_mezclaCorrer = Mathf.Lerp(_mezclaCorrer,
+			Math.Clamp((avance - Velocidad) / Math.Max(VelocidadCorrer - Velocidad, 0.1f), 0f, 1f), suave);
+
+		float piernas = 0f;
+		if (avance > 0.2f)
+		{
+			float rumbo = Mathf.Wrap(Mathf.Atan2(plana.X, plana.Y) - _modelo.Rotation.Y, -Mathf.Pi, Mathf.Pi);
+			// Solo se cambia de marcha al pasarse con holgura, para que no dude. El paso lateral se
+			// reserva para ir casi de lado: en las diagonales se camina recto.
+			bool deLado = _marcha >= 2;
+			float desvio = MathF.Abs(Mathf.AngleDifference(RumboMarcha[_marcha], rumbo));
+			if (desvio > Mathf.DegToRad(deLado ? 40f : 53f))
+			{
+				bool porDelante = MathF.Abs(rumbo) <= Mathf.Pi / 2f;
+				if (deLado) _marcha = porDelante ? 0 : 1;
+				else if (MathF.Abs(MathF.Abs(rumbo) - Mathf.Pi / 2f) < Mathf.DegToRad(40f)) _marcha = rumbo > 0f ? 2 : 3;
+				else _marcha = porDelante ? 0 : 1;
+			}
+			// Las piernas solo corrigen lo que falta desde esa marcha (unos 50° como mucho).
+			piernas = Mathf.AngleDifference(RumboMarcha[_marcha], rumbo);
+		}
+		_mezclaLado = Mathf.Lerp(_mezclaLado, _marcha >= 2 ? 1f : 0f, suave);
+		_giroPiernas = Mathf.Lerp(_giroPiernas, piernas, suave);
+		if (_postura != null) _postura.GiroPiernas = _giroPiernas;
+
+		// Con la mezcla a medias el paso es más corto, así que hay que darlo más deprisa.
+		float zancada = Mathf.Lerp(
+			Mathf.Lerp(ZancadaCaminar, ZancadaCorrer, _mezclaCorrer),
+			Mathf.Lerp(ZancadaLado, ZancadaCorrerLado, _mezclaCorrer), _mezclaLado) * Math.Max(_mezclaMover, 0.6f);
+		float ritmo = Math.Min(avance / zancada, 4.5f); // ciclos de 1 s, así que son ciclos por segundo
+		_arbol.Set("parameters/mover/blend_amount", _mezclaMover);
+		_arbol.Set("parameters/frente/blend_amount", _mezclaCorrer);
+		_arbol.Set("parameters/lado/blend_amount", _mezclaCorrer);
+		_arbol.Set("parameters/zancada/blend_amount", _mezclaLado);
+		_arbol.Set("parameters/ritmo/scale", SentidoMarcha[_marcha] * ritmo);
 	}
 }

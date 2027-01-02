@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="Arma" format=3]
+[gd_resource type="Resource" script_class="Arma" format=3 uid="uid://bn12a1twd4cxm"]
 
-[ext_resource type="Script" path="res://scripts/Arma.cs" id="1"]
-[ext_resource type="PackedScene" path="res://assets/models/mp5.glb" id="2"]
+[ext_resource type="Script" uid="uid://dv8labmcy1sh3" path="res://scripts/Arma.cs" id="1"]
+[ext_resource type="PackedScene" uid="uid://dbw8nk5csiu0p" path="res://assets/models/mp5.glb" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -11,7 +11,7 @@ Boca = Vector3(0, 0.179, 0.796)
 ApoyoIzquierdo = Vector3(0.13, 0.08, 0.48)
 ColorBrillo = Color(0.3, 0.75, 1, 1)
 Cadencia = 10.0
-Danio = 30
+Danio = 39
 Imprecision = 2.0
 Alcance = 14.0
 Empuje = 0.5

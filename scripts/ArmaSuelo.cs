@@ -34,7 +34,7 @@ public partial class ArmaSuelo : Area3D
 		BodyEntered += AlEntrar;
 
 		_reloj = GD.Randf() * 10f;
-		_soporte = new Node3D { Name = "Soporte" };
+		_soporte = new Node3D { Name = "Soporte", PhysicsInterpolationMode = PhysicsInterpolationModeEnum.Off };
 		AddChild(_soporte);
 		var modelo = Arma.Modelo.Instantiate<Node3D>();
 		_soporte.AddChild(modelo);
