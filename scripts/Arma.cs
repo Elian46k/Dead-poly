@@ -34,5 +34,6 @@ public partial class Arma : Resource
 	[ExportGroup("Cargador")]
 	/// <summary>Disparos por cargador; 0 = no hace falta recargar.</summary>
 	[Export] public int Cargador { get; set; }
-	[Export] public float TiempoRecarga { get; set; } = 1.5f;
+	/// <summary>Segundos; la animación de recarga dura lo mismo.</summary>
+	[Export(PropertyHint.Range, "0.1,10,0.01")] public float TiempoRecarga { get; set; } = 1.05f;
 }

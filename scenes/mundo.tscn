@@ -254,7 +254,7 @@ script = ExtResource("3_paisa")
 [node name="Jugador" type="CharacterBody3D" parent="." unique_id=1959520857]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
 collision_layer = 2
-collision_mask = 5
+collision_mask = 1
 script = ExtResource("5_jugad")
 ArmaInicial = ExtResource("7_escop")
 

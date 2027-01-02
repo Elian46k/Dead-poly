@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/Inicio.cs" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ui/titulo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/boton_play.png" id="3"]
+[ext_resource type="FontFile" path="res://assets/ui/LilitaOne-Regular.ttf" id="4"]
+
+[node name="Inicio" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+Titulo = ExtResource("2")
+IconoPlay = ExtResource("3")
+Fuente = ExtResource("4")

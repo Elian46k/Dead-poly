@@ -15,12 +15,23 @@ public partial class Jugador : CharacterBody3D
 	[Signal] public delegate void ArmaCambiadaEventHandler();
 
 	[ExportGroup("Movimiento")]
-	[Export] public float Velocidad { get; set; } = 2.5f;
-	[Export] public float VelocidadCorrer { get; set; } = 5f;
+	/// <summary>Metros por segundo.</summary>
+	[Export(PropertyHint.Range, "0.5,10,0.1")] public float Velocidad { get; set; } = 3f;
+	[Export(PropertyHint.Range, "0.5,15,0.1")] public float VelocidadCorrer { get; set; } = 6.2f;
+	/// <summary>Metros por segundo que se ganan cada segundo al arrancar o cambiar de rumbo.</summary>
+	[Export(PropertyHint.Range, "5,200,1")] public float Aceleracion { get; set; } = 45f;
+	[Export(PropertyHint.Range, "5,200,1")] public float Frenado { get; set; } = 60f;
 	[Export] public float RapidezGiro { get; set; } = 18f;
-	/// <summary>Acelera las piernas para que no patinen.</summary>
-	[Export] public float RitmoCaminar { get; set; } = 2f;
-	[Export] public float RitmoCorrer { get; set; } = 2f;
+	/// <summary>Parte de la velocidad que se conserva al abrirse paso entre zombis (1 = no frenan).</summary>
+	[Export(PropertyHint.Range, "0.2,1,0.05")] public float PasoEntreZombis { get; set; } = 0.7f;
+
+	[ExportGroup("Animación de las piernas")]
+	/// <summary>
+	/// Metros por segundo que avanzan los pies a ritmo 1. El ritmo sale de la velocidad real dividida
+	/// por esto: si los pies patinan hacia delante, bájalo; si corren en el sitio, súbelo.
+	/// </summary>
+	[Export(PropertyHint.Range, "0.5,6,0.05")] public float ZancadaCaminar { get; set; } = 1.15f;
+	[Export(PropertyHint.Range, "0.5,8,0.05")] public float ZancadaCorrer { get; set; } = 3f;
 
 	[ExportGroup("Arma")]
 	[Export] public Arma ArmaInicial { get; set; }
@@ -59,6 +70,8 @@ public partial class Jugador : CharacterBody3D
 	private BoneAttachment3D _mano;
 	private Transform3D _agarre; // de la mano a la empuñadura
 	private Node3D _modeloArma, _apoyo;
+	private Transform3D _apoyoBase;
+	private readonly SphereShape3D _roce = new() { Radius = 0.6f };
 	private TwoBoneIK3D _ik;
 	private Node3D _modelo;
 	private AnimationTree _arbol;
@@ -71,6 +84,8 @@ public partial class Jugador : CharacterBody3D
 	public override void _Ready()
 	{
 		Vida = VidaMaxima;
+		// Que resbale en troncos y rocas aunque se les entre de frente.
+		WallMinSlideAngle = 0f;
 		_modelo = GetNode<Node3D>("Modelo");
 		var animador = (AnimationPlayer)_modelo.FindChild("AnimationPlayer", true, false);
 		var esqueleto = (Skeleton3D)_modelo.FindChild("Skeleton3D", true, false);
@@ -153,7 +168,8 @@ public partial class Jugador : CharacterBody3D
 		_modeloArma.Transform = _agarre;
 		_mano.AddChild(_modeloArma);
 		_boca.Transform = _agarre * new Transform3D(Basis.Identity, arma.Boca);
-		_apoyo.Transform = _agarre * new Transform3D(Basis.Identity, arma.ApoyoIzquierdo);
+		_apoyoBase = _agarre * new Transform3D(Basis.Identity, arma.ApoyoIzquierdo);
+		_apoyo.Transform = _apoyoBase;
 		_ik.Active = arma.ApoyoIzquierdo != Vector3.Zero;
 		_alturaArma = (Agarre.Y + arma.Boca.Y) * _modelo.Scale.Y;
 		if (arma.Cargador > 0 && _ranura.Balas <= 0) Recargar(); // se guardó vacía
@@ -173,7 +189,7 @@ public partial class Jugador : CharacterBody3D
 		var arbol = new AnimationNodeBlendTree();
 		static AnimationNodeAnimation Anim(string nombre) => new() { Animation = nombre };
 
-		var estado = new AnimationNodeTransition { XfadeTime = 0.15f };
+		var estado = new AnimationNodeTransition { XfadeTime = 0.1f };
 		var vida = new AnimationNodeTransition { XfadeTime = 0.15f };
 		string[] estados = { "quieto", "caminar", "correr" };
 		string[] animaciones = { "Idle_Gun", "Walk_Gun", "Run_Gun" };
@@ -297,16 +313,37 @@ public partial class Jugador : CharacterBody3D
 			_fogonazo.Visible = false;
 		if (EstaMuerto) return;
 
-		if (Recargando && (_recarga -= dt) <= 0f)
+		if (Recargando)
 		{
-			_recarga = 0f;
-			_ranura.Balas = _ranura.Arma.Cargador;
-			EmitSignal(SignalName.ArmaCambiada);
+			if ((_recarga -= dt) <= 0f)
+			{
+				_recarga = 0f;
+				_ranura.Balas = _ranura.Arma.Cargador;
+				EmitSignal(SignalName.ArmaCambiada);
+			}
+			PosarRecarga();
 		}
 
 		Apuntar(dt);
 		if (Input.IsMouseButtonPressed(MouseButton.Left) && _ranura != null && _enfriamiento <= 0f && !Recargando)
 			Disparar();
+	}
+
+	/// <summary>
+	/// El arma baja y se ladea mientras la mano izquierda va a por el cargador. Se calcula con la
+	/// fracción de recarga hecha, así que dura siempre lo mismo que "TiempoRecarga".
+	/// </summary>
+	private void PosarRecarga()
+	{
+		float hecho = Recargando ? 1f - _recarga / _ranura.Arma.TiempoRecarga : 1f;
+		// Entra y sale en el primer y último quinto.
+		float peso = Mathf.SmoothStep(0f, 1f, Math.Clamp(Math.Min(hecho, 1f - hecho) * 5f, 0f, 1f));
+		var ladeo = new Transform3D(Basis.FromEuler(new Vector3(0.75f, 0f, 0.6f) * peso), Vector3.Zero);
+		_modeloArma.Transform = _agarre * ladeo;
+
+		float tiron = MathF.Sin(Mathf.Pi * Math.Clamp((hecho - 0.2f) / 0.6f, 0f, 1f));
+		var cargador = _agarre * new Transform3D(Basis.Identity, new Vector3(0.12f, -0.15f - 0.35f * tiron, 0.2f));
+		_apoyo.Transform = _apoyoBase.InterpolateWith(cargador, peso);
 	}
 
 	private void Apuntar(float dt)
@@ -360,12 +397,33 @@ public partial class Jugador : CharacterBody3D
 		bool corriendo = Input.IsPhysicalKeyPressed(Key.Shift);
 		float rapidez = corriendo ? VelocidadCorrer : Velocidad;
 
-		var v = direccion * rapidez;
+		if (direccion != Vector3.Zero && ZombiDelante(direccion)) rapidez *= PasoEntreZombis;
+
+		float cambio = (direccion != Vector3.Zero ? Aceleracion : Frenado) * (float)delta;
+		var v = new Vector3(Velocity.X, 0f, Velocity.Z).MoveToward(direccion * rapidez, cambio);
 		v.Y = IsOnFloor() ? 0f : Velocity.Y + GetGravity().Y * (float)delta;
 		Velocity = v;
 		MoveAndSlide();
 
 		if (!EstaMuerto) Animar(direccion, corriendo);
+	}
+
+	/// <summary>
+	/// Los zombis no bloquean al jugador (son ellos los que se apartan), solo lo frenan mientras
+	/// empuja contra alguno.
+	/// </summary>
+	private bool ZombiDelante(Vector3 direccion)
+	{
+		var consulta = new PhysicsShapeQueryParameters3D
+		{
+			Shape = _roce,
+			Transform = new Transform3D(Basis.Identity, GlobalPosition + Vector3.Up * 0.9f),
+			CollisionMask = Zombi.CapaZombis,
+		};
+		foreach (var choque in GetWorld3D().DirectSpaceState.IntersectShape(consulta, 8))
+			if (choque["collider"].AsGodotObject() is Zombi z && (z.GlobalPosition - GlobalPosition).Dot(direccion) > 0f)
+				return true;
+		return false;
 	}
 
 	private void Animar(Vector3 direccion, bool corriendo)
@@ -377,7 +435,10 @@ public partial class Jugador : CharacterBody3D
 			_estado = estado;
 			_arbol.Set("parameters/estado/transition_request", estado);
 		}
-		float ritmo = !moviendo ? 1f : corriendo ? RitmoCorrer : RitmoCaminar;
+		// Las piernas van al compás de lo que se avanza de verdad (arrancando, rozando un tronco...).
+		var real = GetRealVelocity();
+		float avance = new Vector2(real.X, real.Z).Length();
+		float ritmo = !moviendo ? 1f : Math.Clamp(avance / (corriendo ? ZancadaCorrer : ZancadaCaminar), 0.4f, 3.5f);
 		// Andando hacia atrás respecto a donde apunta, las piernas van al revés.
 		if (moviendo && direccion.Dot(_modelo.GlobalBasis.Z.Normalized()) < -0.3f) ritmo = -ritmo;
 		_arbol.Set("parameters/ritmo/scale", ritmo);

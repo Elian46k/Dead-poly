@@ -4,7 +4,7 @@ using Godot;
 namespace DeadPoly;
 
 /// <summary>
-/// Cronómetro de la partida, zombis eliminados, munición y pantalla de Game Over.
+/// Cronómetro de la partida, zombis eliminados y pantalla de Game Over.
 /// Se pierde al agotarse el tiempo o al morir.
 /// </summary>
 [GlobalClass]
@@ -23,7 +23,7 @@ public partial class Partida : CanvasLayer
 	public bool Terminada { get; private set; }
 
 	private static readonly Color Claro = new("fff4dc"), Rojo = new("ff5a45");
-	private Label _tiempo, _bajas, _arma, _municion;
+	private Label _tiempo, _bajas;
 
 	public override void _Ready()
 	{
@@ -33,13 +33,9 @@ public partial class Partida : CanvasLayer
 
 		_tiempo = Texto(44, Control.LayoutPreset.TopRight, 16, 60);
 		_bajas = Texto(20, Control.LayoutPreset.TopRight, 74, 30);
-		_arma = Texto(20, Control.LayoutPreset.BottomRight, -104, 30);
-		_municion = Texto(34, Control.LayoutPreset.BottomRight, -76, 48);
 
-		Jugador.ArmaCambiada += MostrarArma;
 		Jugador.Muerto += AlMorir;
 		Zombis.EliminadosCambiado += MostrarBajas;
-		MostrarArma();
 		MostrarBajas(Zombis.Eliminados);
 		MostrarTiempo();
 	}
@@ -80,15 +76,6 @@ public partial class Partida : CanvasLayer
 	}
 
 	private void MostrarBajas(int bajas) => _bajas.Text = $"Zombies: {bajas}";
-
-	private void MostrarArma()
-	{
-		var arma = Jugador.ArmaActual;
-		_arma.Text = arma?.Nombre ?? "";
-		_municion.Text = arma == null ? ""
-			: Jugador.Recargando ? "Recargando…"
-			: arma.Cargador > 0 ? $"{Jugador.Balas} / {arma.Cargador}" : "∞";
-	}
 
 	private void AlMorir() =>
 		GetTree().CreateTimer(EsperaMuerte, processAlways: false).Timeout += () => Terminar("Los zombies te han atrapado");

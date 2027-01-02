@@ -16,4 +16,4 @@ Imprecision = 0.5
 Alcance = 16.0
 Empuje = 1.6
 Cargador = 7
-TiempoRecarga = 1.4
+TiempoRecarga = 0.98
