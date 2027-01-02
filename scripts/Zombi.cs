@@ -60,7 +60,7 @@ public partial class Zombi : CharacterBody3D
 	private Node3D _modelo;
 	private AnimationPlayer _animador;
 	private CollisionShape3D _forma;
-	private Vector3 _baseModelo, _empuje;
+	private Vector3 _baseModelo, _empuje, _vuelo;
 	private float _suelo, _reloj, _fase1, _fase2, _espera, _golpe, _ataque, _aturdido, _muerto;
 
 	public override void _Ready()
@@ -105,7 +105,7 @@ public partial class Zombi : CharacterBody3D
 		Velocidad = velocidad * FactorVelocidad;
 		_suelo = posicion.Y;
 		Position = posicion;
-		Velocity = _empuje = Vector3.Zero;
+		Velocity = _empuje = _vuelo = Vector3.Zero;
 		_espera = _golpe = _ataque = _aturdido = _muerto = 0f;
 		_fase1 = GD.Randf() * Mathf.Tau;
 		_fase2 = GD.Randf() * Mathf.Tau;
@@ -144,6 +144,14 @@ public partial class Zombi : CharacterBody3D
 			_animador.SpeedScale = 1.5f;
 		}
 		else Morir();
+	}
+
+	/// <summary>Daño de una explosión: sale despedido, y si muere vuela por los aires.</summary>
+	public void Explotar(int cantidad, Vector3 direccion)
+	{
+		if (!Vivo) return;
+		RecibirDanio(cantidad, direccion);
+		if (!Vivo) _vuelo = direccion * 2.5f;
 	}
 
 	private void Morir()
@@ -273,6 +281,13 @@ public partial class Zombi : CharacterBody3D
 		_muerto += dt;
 		// Sube un poco mientras cae; pasada la espera, se hunde bajo tierra.
 		_modelo.Position = _baseModelo + Vector3.Up * (AlzadoMuerte * Math.Min(_muerto / 1.2f, 1f));
+		if (_vuelo != Vector3.Zero)
+		{
+			// Lanzado por una explosión: describe un arco y resbala un poco.
+			GlobalPosition += SinSalirDeLaIsla(_vuelo) * dt;
+			_vuelo = _vuelo.MoveToward(Vector3.Zero, 11f * dt);
+			_modelo.Position += Vector3.Up * MathF.Max(MathF.Sin(MathF.PI * _muerto / 0.55f), 0f) * 0.8f;
+		}
 		if (_muerto < EsperaCadaver) return;
 		float t = (_muerto - EsperaCadaver) / DuracionHundido;
 		_modelo.Position += Vector3.Down * t * 0.9f;

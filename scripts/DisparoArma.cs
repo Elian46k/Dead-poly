@@ -44,8 +44,12 @@ public partial class DisparoArma : Node
 			var consulta = PhysicsRayQueryParameters3D.Create(origen,
 				origen + direccion.Rotated(Vector3.Up, angulo) * arma.Alcance, Zombi.CapaMundo | Zombi.CapaZombis);
 			var choque = espacio.IntersectRay(consulta);
-			if (choque.Count > 0 && choque["collider"].AsGodotObject() is Zombi z)
+			if (choque.Count == 0) continue;
+			var alcanzado = choque["collider"].AsGodotObject();
+			if (alcanzado is Zombi z)
 				impactos[z] = arma.DanioUnicoPorDisparo ? arma.Danio : impactos.GetValueOrDefault(z) + arma.Danio;
+			else if (alcanzado is BarrilTnt barril)
+				barril.Detonar();
 		}
 		foreach (var (zombi, danio) in impactos) zombi.RecibirDanio(danio, direccion * arma.Empuje);
 	}

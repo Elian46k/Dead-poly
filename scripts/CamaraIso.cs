@@ -37,6 +37,15 @@ public partial class CamaraIso : Camera3D
 	[Export(PropertyHint.Range, "1.02,1.5,0.01")] public float PasoZoom { get; set; } = 1.12f;
 
 	private Vector3 _foco;
+	private float _temblor, _duracionTemblor, _fuerzaTemblor;
+
+	/// <summary>Sacudida breve que se va apagando.</summary>
+	public void Sacudir(float fuerza, float duracion)
+	{
+		if (fuerza <= 0f || (_temblor > 0f && fuerza < _fuerzaTemblor * _temblor / _duracionTemblor)) return;
+		_fuerzaTemblor = fuerza;
+		_temblor = _duracionTemblor = duracion;
+	}
 	private float Distancia => (Altura - AlturaFoco) / MathF.Sin(Mathf.DegToRad(Inclinacion));
 
 	public override void _Ready()
@@ -68,6 +77,12 @@ public partial class CamaraIso : Camera3D
 		float tope = 2f * (Altura - 0.3f) / MathF.Cos(Mathf.DegToRad(Inclinacion));
 		Size = Mathf.Lerp(Size, MathF.Min(Alto, tope), t);
 		Colocar();
+
+		// Se desplaza solo el encuadre, así no altera el seguimiento.
+		_temblor = Math.Max(_temblor - (float)delta, 0f);
+		float ahora = _temblor > 0f ? _fuerzaTemblor * _temblor / _duracionTemblor : 0f;
+		HOffset = (float)GD.RandRange(-ahora, ahora);
+		VOffset = (float)GD.RandRange(-ahora, ahora);
 	}
 
 	private void Colocar()

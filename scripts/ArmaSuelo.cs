@@ -19,11 +19,14 @@ public partial class ArmaSuelo : Area3D
 
 	private const float MetrosPorUnidad = 0.5481f; // escala del soldado
 
+	public const string Grupo = "armas_suelo";
+
 	private Node3D _soporte;
 	private float _reloj;
 
 	public override void _Ready()
 	{
+		AddToGroup(Grupo);
 		CollisionLayer = 0;
 		CollisionMask = Zombi.CapaJugador;
 		AddChild(new CollisionShape3D

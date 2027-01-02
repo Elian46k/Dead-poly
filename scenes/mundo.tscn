@@ -28,6 +28,8 @@
 [ext_resource type="Curve" path="res://assets/dificultad/maximo_zombis.tres" id="25_maxz"]
 [ext_resource type="Curve" path="res://assets/dificultad/intervalo_tandas.tres" id="26_inte"]
 [ext_resource type="FontFile" uid="uid://cplhp6u8tl8ld" path="res://assets/ui/LilitaOne-Regular.ttf" id="27_font"]
+[ext_resource type="Script" uid="uid://d0x7mvynjklci" path="res://scripts/GestorBarriles.cs" id="28_barr"]
+[ext_resource type="PackedScene" path="res://scenes/barril_tnt.tscn" id="29_tnt"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_yi5ae"]
 render_priority = 0
@@ -315,6 +317,15 @@ Armas = Array[ExtResource("14_2jrhv")]([ExtResource("17_deser"), ExtResource("18
 Jugador = NodePath("../Jugador")
 Paisaje = NodePath("../Paisaje")
 Naturaleza = NodePath("../Naturaleza")
+
+[node name="Barriles" type="Node3D" parent="." unique_id=1966919816 node_paths=PackedStringArray("Jugador", "Paisaje", "Naturaleza", "Zombis", "Partida")]
+script = ExtResource("28_barr")
+Barril = ExtResource("29_tnt")
+Jugador = NodePath("../Jugador")
+Paisaje = NodePath("../Paisaje")
+Naturaleza = NodePath("../Naturaleza")
+Zombis = NodePath("../Zombis")
+Partida = NodePath("../Partida")
 
 [node name="Partida" type="CanvasLayer" parent="." unique_id=335734197 node_paths=PackedStringArray("Jugador", "Zombis")]
 script = ExtResource("16_parti")

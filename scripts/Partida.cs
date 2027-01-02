@@ -25,6 +25,8 @@ public partial class Partida : CanvasLayer
 	[Export] public Font FuenteCuenta { get; set; }
 
 	public float Restante { get; private set; }
+	/// <summary>Segundos jugados, sin contar la cuenta atrás.</summary>
+	public float Jugados => Duracion - Restante;
 	public bool Terminada { get; private set; }
 
 	private static readonly Color Claro = new("fff4dc"), Rojo = new("ff5a45");
